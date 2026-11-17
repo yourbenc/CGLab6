@@ -1,30 +1,75 @@
-﻿<Window x:Class="CGLab6.MainWindow"
+<Window x:Class="CGLab6.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Лабораторная 6: Тест генерации многогранников" 
-        Height="600" Width="800">
+        Title="Лабораторная 6: многогранники и матричные преобразования"
+        Height="700" Width="1050" MinHeight="550" MinWidth="800">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="290"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Панель управления -->
-        <StackPanel Grid.Column="0" Margin="10">
-            <TextBlock Text="Выберите многогранник:" FontWeight="Bold" Margin="0,0,0,5"/>
-            <ComboBox x:Name="ShapeComboBox" SelectionChanged="ShapeComboBox_SelectionChanged">
-                <ComboBoxItem Content="Тетраэдр"/>
-                <ComboBoxItem Content="Гексаэдр"/>
-                <ComboBoxItem Content="Октаэдр"/>
-                <ComboBoxItem Content="Икосаэдр"/>
-                <ComboBoxItem Content="Додекаэдр"/>
-            </ComboBox>
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="12">
+                <TextBlock Text="Многогранник" FontWeight="Bold" Margin="0,0,0,5"/>
+                <ComboBox x:Name="ShapeComboBox" SelectionChanged="ShapeComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Тетраэдр"/>
+                    <ComboBoxItem Content="Гексаэдр"/>
+                    <ComboBoxItem Content="Октаэдр"/>
+                    <ComboBoxItem Content="Икосаэдр"/>
+                    <ComboBoxItem Content="Додекаэдр"/>
+                </ComboBox>
 
-            <TextBlock Text="Информация:" Margin="0,20,0,5" FontWeight="Bold"/>
-            <TextBlock x:Name="InfoText" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>
-        </StackPanel>
+                <TextBlock Text="Параметры X, Y, Z" FontWeight="Bold" Margin="0,18,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,5,0">
+                        <TextBlock Text="X"/>
+                        <TextBox x:Name="XTextBox" Text="20"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,5,0">
+                        <TextBlock Text="Y"/>
+                        <TextBox x:Name="YTextBox" Text="20"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Z"/>
+                        <TextBox x:Name="ZTextBox" Text="20"/>
+                    </StackPanel>
+                </Grid>
+                <Button Content="Сместить на X, Y, Z" Margin="0,8,0,0" Padding="5" Click="Translate_Click"/>
+                <TextBlock Text="Для масштаба задайте коэффициенты (1 = без изменений)" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11" Foreground="Gray"/>
+                <Button Content="Масштабировать относительно (0, 0, 0)" Margin="0,5,0,0" Padding="5" Click="Scale_Click"/>
+                <Button Content="Масштабировать относительно центра" Margin="0,5,0,0" Padding="5" Click="ScaleCenter_Click"/>
 
-        <!-- Область отрисовки -->
-        <Canvas x:Name="RenderCanvas" Grid.Column="1" Background="Black" Margin="10"/>
+                <Separator Margin="0,15,0,10"/>
+                <TextBlock Text="Вращение" FontWeight="Bold"/>
+                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                    <TextBlock Text="Ось:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="AxisComboBox" Width="65" SelectedIndex="2">
+                        <ComboBoxItem Content="X"/><ComboBoxItem Content="Y"/><ComboBoxItem Content="Z"/>
+                    </ComboBox>
+                    <TextBlock Text="Угол (°):" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <TextBox x:Name="AngleTextBox" Width="65" Text="30"/>
+                </StackPanel>
+                <Button Content="Повернуть вокруг координатной оси" Margin="0,8,0,0" Padding="5" Click="Rotate_Click"/>
+                <Button Content="Повернуть вокруг оси через центр" Margin="0,5,0,0" Padding="5" Click="RotateCenter_Click"/>
+
+                <Separator Margin="0,15,0,10"/>
+                <TextBlock Text="Отражение" FontWeight="Bold"/>
+                <ComboBox x:Name="PlaneComboBox" SelectedIndex="0" Margin="0,7,0,0">
+                    <ComboBoxItem Content="XY"/><ComboBoxItem Content="XZ"/><ComboBoxItem Content="YZ"/>
+                </ComboBox>
+                <Button Content="Отразить относительно плоскости" Margin="0,8,0,0" Padding="5" Click="Reflect_Click"/>
+
+                <Button Content="Сбросить фигуру" Margin="0,18,0,0" Padding="5" Click="Reset_Click"/>
+                <TextBlock Text="Информация" Margin="0,20,0,5" FontWeight="Bold"/>
+                <TextBlock x:Name="InfoText" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>
+                <TextBlock Text="Пока используется проекция XY: изменения только по Z могут быть незаметны. Перспективу и аксонометрию добавит участник 3." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,14,0,8"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Canvas x:Name="RenderCanvas" Grid.Column="1" Background="Black" Margin="10" SizeChanged="RenderCanvas_SizeChanged"/>
     </Grid>
 </Window>

@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -8,7 +9,8 @@ namespace CGLab6
 {
     public partial class MainWindow : Window
     {
-        private Polyhedron _currentPolyhedron;
+        private Polyhedron? _currentPolyhedron;
+        private string _shapeName = "";
 
         public MainWindow()
         {
@@ -24,52 +26,105 @@ namespace CGLab6
         private void ShapeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (InfoText == null || RenderCanvas == null) return;
-
             UpdateShape();
         }
 
         private void UpdateShape()
         {
-            if (ShapeComboBox.SelectedItem is ComboBoxItem selectedItem)
+            if (ShapeComboBox.SelectedItem is not ComboBoxItem selectedItem) return;
+            _shapeName = selectedItem.Content?.ToString() ?? "Тетраэдр";
+            _currentPolyhedron = _shapeName switch
             {
-                string shapeName = selectedItem.Content.ToString();
+                "Тетраэдр" => Polyhedron.CreateTetrahedron(80),
+                "Гексаэдр" => Polyhedron.CreateHexahedron(80),
+                "Октаэдр" => Polyhedron.CreateOctahedron(100),
+                "Икосаэдр" => Polyhedron.CreateIcosahedron(60),
+                "Додекаэдр" => Polyhedron.CreateDodecahedron(50),
+                _ => Polyhedron.CreateTetrahedron(80)
+            };
+            RefreshView();
+        }
 
-                switch (shapeName)
-                {
-                    case "Тетраэдр":
-                        _currentPolyhedron = Polyhedron.CreateTetrahedron(80);
-                        break;
-                    case "Гексаэдр":
-                        _currentPolyhedron = Polyhedron.CreateHexahedron(80);
-                        break;
-                    case "Октаэдр":
-                        _currentPolyhedron = Polyhedron.CreateOctahedron(100);
-                        break;
-                    case "Икосаэдр":
-                        _currentPolyhedron = Polyhedron.CreateIcosahedron(60);
-                        break;
-                    case "Додекаэдр": 
-                        _currentPolyhedron = Polyhedron.CreateDodecahedron(50);
-                        break;
-                    default:
-                        _currentPolyhedron = Polyhedron.CreateTetrahedron(80);
-                        break;
-                }
+        private void RefreshView()
+        {
+            if (_currentPolyhedron == null) return;
+            var center = _currentPolyhedron.GetCenter();
+            InfoText.Text = $"Фигура: {_shapeName}\n" +
+                            $"Вершин: {_currentPolyhedron.Vertices.Count}\n" +
+                            $"Граней: {_currentPolyhedron.Faces.Count}\n" +
+                            $"Центр: {center}";
+            DrawWireframe(_currentPolyhedron, RenderCanvas);
+        }
 
-                var center = _currentPolyhedron.GetCenter();
-                InfoText.Text = $"Фигура: {shapeName}\n" +
-                                $"Вершин: {_currentPolyhedron.Vertices.Count}\n" +
-                                $"Граней: {_currentPolyhedron.Faces.Count}\n" +
-                                $"Центр масс: {center}";
-
-                DrawWireframe(_currentPolyhedron, RenderCanvas);
+        private static double ParseNumber(string text, string name)
+        {
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double n) ||
+                double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out n))
+            {
+                if (!double.IsNaN(n) && !double.IsInfinity(n)) return n;
             }
+            throw new ArgumentException($"Укажите корректное число для {name}.");
+        }
+
+        private (double x, double y, double z) ReadXYZ() =>
+            (ParseNumber(XTextBox.Text, "X"), ParseNumber(YTextBox.Text, "Y"), ParseNumber(ZTextBox.Text, "Z"));
+
+        private (char axis, double angle) ReadRotation()
+        {
+            char axis = (AxisComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()?[0] ?? 'Z';
+            double angle = ParseNumber(AngleTextBox.Text, "угла");
+            return (axis, angle);
+        }
+
+        private void ApplyTransform(Func<Polyhedron, Matrix4x4> createMatrix)
+        {
+            if (_currentPolyhedron == null) return;
+            try
+            {
+                Matrix4x4 matrix = createMatrix(_currentPolyhedron);
+                Transformations.Apply(_currentPolyhedron, matrix);
+                RefreshView();
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Ошибка параметров", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void Translate_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(_ => { var (x, y, z) = ReadXYZ(); return Transformations.Translation(x, y, z); });
+
+        private void Scale_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(_ => { var (x, y, z) = ReadXYZ(); return Transformations.Scaling(x, y, z); });
+
+        private void ScaleCenter_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(p => { var (x, y, z) = ReadXYZ(); return Transformations.ScalingAroundCenter(x, y, z, p.GetCenter()); });
+
+        private void Rotate_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(_ => { var (axis, angle) = ReadRotation(); return Transformations.RotationAroundAxis(axis, angle); });
+
+        private void RotateCenter_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(p => { var (axis, angle) = ReadRotation(); return Transformations.RotationAroundCenter(axis, angle, p.GetCenter()); });
+
+        private void Reflect_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(_ => ((PlaneComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()) switch
+            {
+                "XY" => Transformations.ReflectionXY(),
+                "XZ" => Transformations.ReflectionXZ(),
+                "YZ" => Transformations.ReflectionYZ(),
+                _ => Transformations.ReflectionXY()
+            });
+
+        private void Reset_Click(object sender, RoutedEventArgs e) => UpdateShape();
+
+        private void RenderCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_currentPolyhedron != null) DrawWireframe(_currentPolyhedron, RenderCanvas);
         }
 
         private void DrawWireframe(Polyhedron poly, Canvas canvas)
         {
             canvas.Children.Clear();
-
             double w = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;
             double h = canvas.ActualHeight > 0 ? canvas.ActualHeight : 400;
             double offsetX = w / 2;
@@ -81,25 +136,16 @@ namespace CGLab6
                 {
                     int idx1 = face.VertexIndices[i];
                     int idx2 = face.VertexIndices[(i + 1) % face.VertexIndices.Count];
-
                     Vertex3D v1 = poly.Vertices[idx1];
                     Vertex3D v2 = poly.Vertices[idx2];
-
-
                     Point p1 = new Point(v1.X + offsetX, -v1.Y + offsetY);
                     Point p2 = new Point(v2.X + offsetX, -v2.Y + offsetY);
-
-                    Line line = new Line
+                    canvas.Children.Add(new Line
                     {
-                        X1 = p1.X,
-                        Y1 = p1.Y,
-                        X2 = p2.X,
-                        Y2 = p2.Y,
-                        Stroke = Brushes.Lime,
-                        StrokeThickness = 2
-                    };
-
-                    canvas.Children.Add(line);
+                        X1 = p1.X, Y1 = p1.Y,
+                        X2 = p2.X, Y2 = p2.Y,
+                        Stroke = Brushes.Lime, StrokeThickness = 2
+                    });
                 }
             }
         }
