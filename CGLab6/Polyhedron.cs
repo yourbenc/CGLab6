@@ -46,21 +46,21 @@ namespace CGLab6
         {
             var p = new Polyhedron();
             double s = size;
-            p.Vertices.Add(new Vertex3D(-s, -s, s)); // 0: Front-Bottom-Left
-            p.Vertices.Add(new Vertex3D(s, -s, s)); // 1: Front-Bottom-Right
-            p.Vertices.Add(new Vertex3D(s, s, s)); // 2: Front-Top-Right
-            p.Vertices.Add(new Vertex3D(-s, s, s)); // 3: Front-Top-Left
-            p.Vertices.Add(new Vertex3D(-s, -s, -s)); // 4: Back-Bottom-Left
-            p.Vertices.Add(new Vertex3D(s, -s, -s)); // 5: Back-Bottom-Right
-            p.Vertices.Add(new Vertex3D(s, s, -s)); // 6: Back-Top-Right
-            p.Vertices.Add(new Vertex3D(-s, s, -s)); // 7: Back-Top-Left
+            p.Vertices.Add(new Vertex3D(-s, -s, s)); 
+            p.Vertices.Add(new Vertex3D(s, -s, s)); 
+            p.Vertices.Add(new Vertex3D(s, s, s)); 
+            p.Vertices.Add(new Vertex3D(-s, s, s)); 
+            p.Vertices.Add(new Vertex3D(-s, -s, -s));
+            p.Vertices.Add(new Vertex3D(s, -s, -s)); 
+            p.Vertices.Add(new Vertex3D(s, s, -s)); 
+            p.Vertices.Add(new Vertex3D(-s, s, -s)); 
 
-            p.Faces.Add(new Polygon(0, 1, 2, 3)); // Front
-            p.Faces.Add(new Polygon(5, 4, 7, 6)); // Back
-            p.Faces.Add(new Polygon(3, 2, 6, 7)); // Top
-            p.Faces.Add(new Polygon(4, 5, 1, 0)); // Bottom
-            p.Faces.Add(new Polygon(1, 5, 6, 2)); // Right
-            p.Faces.Add(new Polygon(4, 0, 3, 7)); // Left
+            p.Faces.Add(new Polygon(0, 1, 2, 3));
+            p.Faces.Add(new Polygon(5, 4, 7, 6));
+            p.Faces.Add(new Polygon(3, 2, 6, 7));
+            p.Faces.Add(new Polygon(4, 5, 1, 0));
+            p.Faces.Add(new Polygon(1, 5, 6, 2));
+            p.Faces.Add(new Polygon(4, 0, 3, 7));
 
             return p;
         }
@@ -70,21 +70,21 @@ namespace CGLab6
             var p = new Polyhedron();
             double s = size;
 
-            p.Vertices.Add(new Vertex3D(0, s, 0)); // 0: Top
-            p.Vertices.Add(new Vertex3D(0, -s, 0)); // 1: Bottom
-            p.Vertices.Add(new Vertex3D(s, 0, 0)); // 2: Right
-            p.Vertices.Add(new Vertex3D(-s, 0, 0)); // 3: Left
-            p.Vertices.Add(new Vertex3D(0, 0, s)); // 4: Front
-            p.Vertices.Add(new Vertex3D(0, 0, -s)); // 5: Back
+            p.Vertices.Add(new Vertex3D(0, s, 0)); 
+            p.Vertices.Add(new Vertex3D(0, -s, 0));
+            p.Vertices.Add(new Vertex3D(s, 0, 0)); 
+            p.Vertices.Add(new Vertex3D(-s, 0, 0));
+            p.Vertices.Add(new Vertex3D(0, 0, s)); 
+            p.Vertices.Add(new Vertex3D(0, 0, -s));
 
-            p.Faces.Add(new Polygon(0, 4, 2)); // Top-Front-Right
-            p.Faces.Add(new Polygon(0, 2, 5)); // Top-Right-Back
-            p.Faces.Add(new Polygon(0, 5, 3)); // Top-Back-Left
-            p.Faces.Add(new Polygon(0, 3, 4)); // Top-Left-Front
-            p.Faces.Add(new Polygon(1, 2, 4)); // Bottom-Right-Front
-            p.Faces.Add(new Polygon(1, 5, 2)); // Bottom-Back-Right
-            p.Faces.Add(new Polygon(1, 3, 5)); // Bottom-Left-Back
-            p.Faces.Add(new Polygon(1, 4, 3)); // Bottom-Front-Left
+            p.Faces.Add(new Polygon(0, 4, 2));
+            p.Faces.Add(new Polygon(0, 2, 5));
+            p.Faces.Add(new Polygon(0, 5, 3));
+            p.Faces.Add(new Polygon(0, 3, 4));
+            p.Faces.Add(new Polygon(1, 2, 4));
+            p.Faces.Add(new Polygon(1, 5, 2));
+            p.Faces.Add(new Polygon(1, 3, 5));
+            p.Faces.Add(new Polygon(1, 4, 3));
 
             return p;
         }
@@ -118,6 +118,51 @@ namespace CGLab6
             {
                 p.Faces.Add(new Polygon(facesData[i, 0], facesData[i, 1], facesData[i, 2]));
             }
+
+            return p;
+        }
+
+        public static Polyhedron CreateDodecahedron(double size = 1.0)
+        {
+            var p = new Polyhedron();
+            double phi = (1.0 + Math.Sqrt(5.0)) / 2.0; 
+            double inv_phi = 1.0 / phi;                  
+            double s = size;
+
+
+            p.Vertices.Add(new Vertex3D(s, s, s));                 
+            p.Vertices.Add(new Vertex3D(s, s, -s));               
+            p.Vertices.Add(new Vertex3D(s, -s, s));                
+            p.Vertices.Add(new Vertex3D(s, -s, -s));                
+            p.Vertices.Add(new Vertex3D(-s, s, s));                 
+            p.Vertices.Add(new Vertex3D(-s, s, -s));                
+            p.Vertices.Add(new Vertex3D(-s, -s, s));                
+            p.Vertices.Add(new Vertex3D(-s, -s, -s));               
+            p.Vertices.Add(new Vertex3D(0, inv_phi * s, phi * s)); 
+            p.Vertices.Add(new Vertex3D(0, inv_phi * s, -phi * s)); 
+            p.Vertices.Add(new Vertex3D(0, -inv_phi * s, phi * s)); 
+            p.Vertices.Add(new Vertex3D(0, -inv_phi * s, -phi * s));
+            p.Vertices.Add(new Vertex3D(inv_phi * s, phi * s, 0)); 
+            p.Vertices.Add(new Vertex3D(inv_phi * s, -phi * s, 0)); 
+            p.Vertices.Add(new Vertex3D(-inv_phi * s, phi * s, 0)); 
+            p.Vertices.Add(new Vertex3D(-inv_phi * s, -phi * s, 0));
+            p.Vertices.Add(new Vertex3D(phi * s, 0, inv_phi * s)); 
+            p.Vertices.Add(new Vertex3D(phi * s, 0, -inv_phi * s)); 
+            p.Vertices.Add(new Vertex3D(-phi * s, 0, inv_phi * s)); 
+            p.Vertices.Add(new Vertex3D(-phi * s, 0, -inv_phi * s));
+
+            p.Faces.Add(new Polygon(0, 8, 4, 14, 12));
+            p.Faces.Add(new Polygon(0, 8, 10, 2, 16));
+            p.Faces.Add(new Polygon(0, 12, 1, 17, 16));
+            p.Faces.Add(new Polygon(1, 9, 5, 14, 12));
+            p.Faces.Add(new Polygon(1, 9, 11, 3, 17));
+            p.Faces.Add(new Polygon(2, 10, 6, 15, 13));
+            p.Faces.Add(new Polygon(2, 13, 3, 17, 16));
+            p.Faces.Add(new Polygon(3, 11, 7, 15, 13));
+            p.Faces.Add(new Polygon(4, 8, 10, 6, 18));
+            p.Faces.Add(new Polygon(4, 14, 5, 19, 18));
+            p.Faces.Add(new Polygon(5, 9, 11, 7, 19));
+            p.Faces.Add(new Polygon(6, 15, 7, 19, 18));
 
             return p;
         }

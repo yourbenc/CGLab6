@@ -17,6 +17,7 @@
                 <ComboBoxItem Content="Гексаэдр"/>
                 <ComboBoxItem Content="Октаэдр"/>
                 <ComboBoxItem Content="Икосаэдр"/>
+                <ComboBoxItem Content="Додекаэдр"/>
             </ComboBox>
 
             <TextBlock Text="Информация:" Margin="0,20,0,5" FontWeight="Bold"/>

@@ -39,14 +39,17 @@ namespace CGLab6
                     case "Тетраэдр":
                         _currentPolyhedron = Polyhedron.CreateTetrahedron(80);
                         break;
-                    case "Гексаэдр (Куб)":
+                    case "Гексаэдр":
                         _currentPolyhedron = Polyhedron.CreateHexahedron(80);
                         break;
                     case "Октаэдр":
                         _currentPolyhedron = Polyhedron.CreateOctahedron(100);
                         break;
-                    case "Икосаэдр (Бонус)":
+                    case "Икосаэдр":
                         _currentPolyhedron = Polyhedron.CreateIcosahedron(60);
+                        break;
+                    case "Додекаэдр": 
+                        _currentPolyhedron = Polyhedron.CreateDodecahedron(50);
                         break;
                     default:
                         _currentPolyhedron = Polyhedron.CreateTetrahedron(80);
