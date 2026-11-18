@@ -20,6 +20,12 @@
                     <ComboBoxItem Content="Додекаэдр"/>
                 </ComboBox>
 
+                <TextBlock Text="Проекция" FontWeight="Bold" Margin="0,14,0,5"/>
+                <ComboBox x:Name="ProjectionComboBox" SelectedIndex="0" SelectionChanged="ProjectionComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Аксонометрическая"/>
+                    <ComboBoxItem Content="Перспективная"/>
+                </ComboBox>
+
                 <TextBlock Text="Параметры X, Y, Z" FontWeight="Bold" Margin="0,18,0,5"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -57,6 +63,29 @@
                 <Button Content="Повернуть вокруг оси через центр" Margin="0,5,0,0" Padding="5" Click="RotateCenter_Click"/>
 
                 <Separator Margin="0,15,0,10"/>
+                <TextBlock Text="Поворот вокруг произвольной прямой" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock Text="Точка A (X, Y, Z)" Margin="0,7,0,3"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,5,0"><TextBlock Text="X"/><TextBox x:Name="LineAXTextBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,5,0"><TextBlock Text="Y"/><TextBox x:Name="LineAYTextBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="LineAZTextBox" Text="0"/></StackPanel>
+                </Grid>
+                <TextBlock Text="Точка B (X, Y, Z)" Margin="0,7,0,3"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,5,0"><TextBlock Text="X"/><TextBox x:Name="LineBXTextBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,5,0"><TextBlock Text="Y"/><TextBox x:Name="LineBYTextBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="LineBZTextBox" Text="1"/></StackPanel>
+                </Grid>
+                <TextBlock Text="Используется угол из поля выше." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,5,0,0"/>
+                <Button Content="Повернуть вокруг прямой AB" Margin="0,6,0,0" Padding="5" Click="RotateLine_Click"/>
+
+                <Separator Margin="0,15,0,10"/>
                 <TextBlock Text="Отражение" FontWeight="Bold"/>
                 <ComboBox x:Name="PlaneComboBox" SelectedIndex="0" Margin="0,7,0,0">
                     <ComboBoxItem Content="XY"/><ComboBoxItem Content="XZ"/><ComboBoxItem Content="YZ"/>
@@ -66,7 +95,6 @@
                 <Button Content="Сбросить фигуру" Margin="0,18,0,0" Padding="5" Click="Reset_Click"/>
                 <TextBlock Text="Информация" Margin="0,20,0,5" FontWeight="Bold"/>
                 <TextBlock x:Name="InfoText" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>
-                <TextBlock Text="Пока используется проекция XY: изменения только по Z могут быть незаметны. Перспективу и аксонометрию добавит участник 3." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,14,0,8"/>
             </StackPanel>
         </ScrollViewer>
 

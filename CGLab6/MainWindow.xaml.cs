@@ -29,6 +29,11 @@ namespace CGLab6
             UpdateShape();
         }
 
+        private void ProjectionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_currentPolyhedron != null) RefreshView();
+        }
+
         private void UpdateShape()
         {
             if (ShapeComboBox.SelectedItem is not ComboBoxItem selectedItem) return;
@@ -76,6 +81,12 @@ namespace CGLab6
             return (axis, angle);
         }
 
+        private static Vertex3D ReadPoint(TextBox xTextBox, TextBox yTextBox, TextBox zTextBox, string pointName) =>
+            new Vertex3D(
+                ParseNumber(xTextBox.Text, $"X точки {pointName}"),
+                ParseNumber(yTextBox.Text, $"Y точки {pointName}"),
+                ParseNumber(zTextBox.Text, $"Z точки {pointName}"));
+
         private void ApplyTransform(Func<Polyhedron, Matrix4x4> createMatrix)
         {
             if (_currentPolyhedron == null) return;
@@ -106,6 +117,15 @@ namespace CGLab6
         private void RotateCenter_Click(object sender, RoutedEventArgs e) =>
             ApplyTransform(p => { var (axis, angle) = ReadRotation(); return Transformations.RotationAroundCenter(axis, angle, p.GetCenter()); });
 
+        private void RotateLine_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(_ =>
+            {
+                Vertex3D pointA = ReadPoint(LineAXTextBox, LineAYTextBox, LineAZTextBox, "A");
+                Vertex3D pointB = ReadPoint(LineBXTextBox, LineBYTextBox, LineBZTextBox, "B");
+                double angle = ParseNumber(AngleTextBox.Text, "угла");
+                return Transformations.RotationAroundLine(pointA, pointB, angle);
+            });
+
         private void Reflect_Click(object sender, RoutedEventArgs e) =>
             ApplyTransform(_ => ((PlaneComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()) switch
             {
@@ -130,14 +150,21 @@ namespace CGLab6
             double offsetX = w / 2;
             double offsetY = h / 2;
 
+            Matrix4x4 projection = ProjectionComboBox.SelectedIndex == 1
+                ? ProjectionMatrices.Perspective(ProjectionMatrices.CameraDistanceFor(poly))
+                : ProjectionMatrices.Axonometric();
+            var projectedVertices = new Vertex3D[poly.Vertices.Count];
+            for (int i = 0; i < poly.Vertices.Count; i++)
+                projectedVertices[i] = projection.Transform(poly.Vertices[i]);
+
             foreach (var face in poly.Faces)
             {
                 for (int i = 0; i < face.VertexIndices.Count; i++)
                 {
                     int idx1 = face.VertexIndices[i];
                     int idx2 = face.VertexIndices[(i + 1) % face.VertexIndices.Count];
-                    Vertex3D v1 = poly.Vertices[idx1];
-                    Vertex3D v2 = poly.Vertices[idx2];
+                    Vertex3D v1 = projectedVertices[idx1];
+                    Vertex3D v2 = projectedVertices[idx2];
                     Point p1 = new Point(v1.X + offsetX, -v1.Y + offsetY);
                     Point p2 = new Point(v2.X + offsetX, -v2.Y + offsetY);
                     canvas.Children.Add(new Line

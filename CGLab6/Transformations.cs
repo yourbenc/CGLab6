@@ -68,6 +68,42 @@ namespace CGLab6
         public static Matrix4x4 RotationAroundCenter(char axis, double degrees, Vertex3D center) =>
             AroundCenter(RotationAroundAxis(axis, degrees), center);
 
+        public static Matrix4x4 RotationAroundLine(Vertex3D pointA, Vertex3D pointB, double degrees)
+        {
+            double dx = pointB.X - pointA.X;
+            double dy = pointB.Y - pointA.Y;
+            double dz = pointB.Z - pointA.Z;
+            double length = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (double.IsNaN(length) || double.IsInfinity(length) || length < 1e-12)
+                throw new ArgumentException("Точки A и B должны задавать прямую и не совпадать.");
+
+            double x = dx / length;
+            double y = dy / length;
+            double z = dz / length;
+            double radians = degrees * Math.PI / 180.0;
+            double c = Math.Cos(radians);
+            double s = Math.Sin(radians);
+            double t = 1.0 - c;
+
+            // Матрица Родрига для поворота вокруг единичного направления AB.
+            var matrix = Matrix4x4.Identity();
+            matrix[0, 0] = c + x * x * t;
+            matrix[0, 1] = x * y * t - z * s;
+            matrix[0, 2] = x * z * t + y * s;
+            matrix[1, 0] = y * x * t + z * s;
+            matrix[1, 1] = c + y * y * t;
+            matrix[1, 2] = y * z * t - x * s;
+            matrix[2, 0] = z * x * t - y * s;
+            matrix[2, 1] = z * y * t + x * s;
+            matrix[2, 2] = c + z * z * t;
+
+            // Добавляем перенос, чтобы точка A (и вся прямая AB) осталась на месте.
+            matrix[0, 3] = pointA.X - (matrix[0, 0] * pointA.X + matrix[0, 1] * pointA.Y + matrix[0, 2] * pointA.Z);
+            matrix[1, 3] = pointA.Y - (matrix[1, 0] * pointA.X + matrix[1, 1] * pointA.Y + matrix[1, 2] * pointA.Z);
+            matrix[2, 3] = pointA.Z - (matrix[2, 0] * pointA.X + matrix[2, 1] * pointA.Y + matrix[2, 2] * pointA.Z);
+            return matrix;
+        }
+
         public static Matrix4x4 RotationAroundAxis(char axis, double degrees) => axis switch
         {
             'X' => RotationX(degrees),
