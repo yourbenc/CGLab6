@@ -112,10 +112,12 @@ namespace CGLab6
             _ => throw new ArgumentException("Ось должна быть X, Y или Z.", nameof(axis))
         };
 
-        public static void Apply(Polyhedron polyhedron, Matrix4x4 matrix)
+        // Принимает IObjModel, чтобы преобразования можно было применять
+        // к любой модели из файла/генератора, а не только к Polyhedron.
+        public static void Apply(IObjModel model, Matrix4x4 matrix)
         {
-            for (int i = 0; i < polyhedron.Vertices.Count; i++)
-                polyhedron.Vertices[i] = matrix.Transform(polyhedron.Vertices[i]);
+            for (int i = 0; i < model.Vertices.Count; i++)
+                model.Vertices[i] = matrix.Transform(model.Vertices[i]);
         }
     }
 }

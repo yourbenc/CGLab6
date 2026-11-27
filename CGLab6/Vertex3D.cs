@@ -22,6 +22,14 @@ namespace CGLab6
             X = x; Y = y; Z = z; W = 1.0;
         }
 
+        // Копия вершины (используется при сохранении/загрузке моделей).
+        public Vertex3D Clone() => new Vertex3D(X, Y, Z)
+        {
+            W = W,
+            NX = NX, NY = NY, NZ = NZ,
+            U = U, V = V
+        };
+
         public Vertex3D Add(Vertex3D v) => new Vertex3D(X + v.X, Y + v.Y, Z + v.Z);
         public Vertex3D Subtract(Vertex3D v) => new Vertex3D(X - v.X, Y - v.Y, Z - v.Z);
         public Vertex3D Multiply(double scalar) => new Vertex3D(X * scalar, Y * scalar, Z * scalar);

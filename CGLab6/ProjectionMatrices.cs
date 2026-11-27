@@ -20,10 +20,10 @@ namespace CGLab6
             return perspective * CreateViewMatrix();
         }
 
-        public static double CameraDistanceFor(Polyhedron polyhedron)
+        public static double CameraDistanceFor(IObjModel model)
         {
             double radius = 0;
-            foreach (var vertex in polyhedron.Vertices)
+            foreach (var vertex in model.Vertices)
             {
                 double distance = Math.Sqrt(vertex.X * vertex.X + vertex.Y * vertex.Y + vertex.Z * vertex.Z);
                 if (distance > radius) radius = distance;

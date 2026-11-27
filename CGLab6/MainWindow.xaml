@@ -18,7 +18,18 @@
                     <ComboBoxItem Content="Октаэдр"/>
                     <ComboBoxItem Content="Икосаэдр"/>
                     <ComboBoxItem Content="Додекаэдр"/>
+                    <ComboBoxItem Content="Загруженная модель (.obj)"/>
                 </ComboBox>
+
+                <TextBlock Text="Файл модели (Wavefront OBJ)" FontWeight="Bold" Margin="0,14,0,5"/>
+                <TextBox x:Name="ModelPathTextBox" Text="" ToolTip="Путь к файлу .obj"/>
+                <Button Content="Обзор..." Margin="0,6,0,0" Padding="5" Click="Browse_Click"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button Content="Загрузить" Width="82" Padding="3,5" Click="Load_Click"/>
+                    <Button Content="Сохранить" Width="82" Padding="3,5" Margin="8,0,0,0" Click="Save_Click"/>
+                </StackPanel>
+                <TextBlock Text="Сохраняются вершины (v) и грани (f); загруженная модель доступна всем преобразованиям слева ниже."
+                           TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11" Foreground="Gray"/>
 
                 <TextBlock Text="Проекция" FontWeight="Bold" Margin="0,14,0,5"/>
                 <ComboBox x:Name="ProjectionComboBox" SelectedIndex="0" SelectionChanged="ProjectionComboBox_SelectionChanged">
