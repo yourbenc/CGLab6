@@ -20,6 +20,14 @@
                     <ComboBoxItem Content="Додекаэдр"/>
                 </ComboBox>
 
+                <TextBlock Text="Файл модели (Wavefront OBJ)" FontWeight="Bold" Margin="0,14,0,5"/>
+                <TextBox x:Name="ModelPathTextBox" Text="" ToolTip="Путь к файлу .obj"/>
+                <Button Content="Обзор..." Margin="0,6,0,0" Padding="5" Click="Browse_Click"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button Content="Загрузить" Width="82" Padding="3,5" Click="Load_Click"/>
+                    <Button Content="Сохранить" Width="82" Padding="3,5" Margin="8,0,0,0" Click="Save_Click"/>
+                </StackPanel>
+
                 <TextBlock Text="Проекция" FontWeight="Bold" Margin="0,14,0,5"/>
                 <ComboBox x:Name="ProjectionComboBox" SelectedIndex="0" SelectionChanged="ProjectionComboBox_SelectionChanged">
                     <ComboBoxItem Content="Аксонометрическая"/>
@@ -29,7 +37,9 @@
                 <TextBlock Text="Параметры X, Y, Z" FontWeight="Bold" Margin="0,18,0,5"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Margin="0,0,5,0">
                         <TextBlock Text="X"/>
@@ -54,7 +64,9 @@
                 <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
                     <TextBlock Text="Ось:" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ComboBox x:Name="AxisComboBox" Width="65" SelectedIndex="2">
-                        <ComboBoxItem Content="X"/><ComboBoxItem Content="Y"/><ComboBoxItem Content="Z"/>
+                        <ComboBoxItem Content="X"/>
+                        <ComboBoxItem Content="Y"/>
+                        <ComboBoxItem Content="Z"/>
                     </ComboBox>
                     <TextBlock Text="Угол (°):" VerticalAlignment="Center" Margin="12,0,6,0"/>
                     <TextBox x:Name="AngleTextBox" Width="65" Text="30"/>
@@ -67,20 +79,42 @@
                 <TextBlock Text="Точка A (X, Y, Z)" Margin="0,7,0,3"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,5,0"><TextBlock Text="X"/><TextBox x:Name="LineAXTextBox" Text="0"/></StackPanel>
-                    <StackPanel Grid.Column="1" Margin="0,0,5,0"><TextBlock Text="Y"/><TextBox x:Name="LineAYTextBox" Text="0"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="LineAZTextBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="0" Margin="0,0,5,0">
+                        <TextBlock Text="X"/>
+                        <TextBox x:Name="LineAXTextBox" Text="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,5,0">
+                        <TextBlock Text="Y"/>
+                        <TextBox x:Name="LineAYTextBox" Text="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Z"/>
+                        <TextBox x:Name="LineAZTextBox" Text="0"/>
+                    </StackPanel>
                 </Grid>
                 <TextBlock Text="Точка B (X, Y, Z)" Margin="0,7,0,3"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,5,0"><TextBlock Text="X"/><TextBox x:Name="LineBXTextBox" Text="0"/></StackPanel>
-                    <StackPanel Grid.Column="1" Margin="0,0,5,0"><TextBlock Text="Y"/><TextBox x:Name="LineBYTextBox" Text="0"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="LineBZTextBox" Text="1"/></StackPanel>
+                    <StackPanel Grid.Column="0" Margin="0,0,5,0">
+                        <TextBlock Text="X"/>
+                        <TextBox x:Name="LineBXTextBox" Text="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,5,0">
+                        <TextBlock Text="Y"/>
+                        <TextBox x:Name="LineBYTextBox" Text="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Z"/>
+                        <TextBox x:Name="LineBZTextBox" Text="1"/>
+                    </StackPanel>
                 </Grid>
                 <TextBlock Text="Используется угол из поля выше." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,5,0,0"/>
                 <Button Content="Повернуть вокруг прямой AB" Margin="0,6,0,0" Padding="5" Click="RotateLine_Click"/>
@@ -88,7 +122,9 @@
                 <Separator Margin="0,15,0,10"/>
                 <TextBlock Text="Отражение" FontWeight="Bold"/>
                 <ComboBox x:Name="PlaneComboBox" SelectedIndex="0" Margin="0,7,0,0">
-                    <ComboBoxItem Content="XY"/><ComboBoxItem Content="XZ"/><ComboBoxItem Content="YZ"/>
+                    <ComboBoxItem Content="XY"/>
+                    <ComboBoxItem Content="XZ"/>
+                    <ComboBoxItem Content="YZ"/>
                 </ComboBox>
                 <Button Content="Отразить относительно плоскости" Margin="0,8,0,0" Padding="5" Click="Reflect_Click"/>
 
