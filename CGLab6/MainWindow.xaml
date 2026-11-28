@@ -18,6 +18,7 @@
                     <ComboBoxItem Content="Октаэдр"/>
                     <ComboBoxItem Content="Икосаэдр"/>
                     <ComboBoxItem Content="Додекаэдр"/>
+                    <ComboBoxItem Content="Загруженная модель (.obj)"/>
                 </ComboBox>
 
                 <TextBlock Text="Файл модели (Wavefront OBJ)" FontWeight="Bold" Margin="0,14,0,5"/>

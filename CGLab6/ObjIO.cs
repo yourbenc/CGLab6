@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -6,17 +6,11 @@ using System.Linq;
 
 namespace CGLab6
 {
-
     public static class ObjIO
     {
-        private const string NameKey = "# model_name=";
         private const string OriginalVerticesKey = "# original_vertices=";
-        private const string OriginalFacesKey = "# original_faces=";
 
-        public static Polyhedron Load(string path)
-        {
-            return LoadAll(path).First();
-        }
+        public static Polyhedron Load(string path) => LoadAll(path).First();
 
         public static List<Polyhedron> LoadAll(string path)
         {
@@ -25,13 +19,31 @@ namespace CGLab6
 
             var models = new List<Polyhedron>();
             Polyhedron? current = null;
+            int vertexOffset = 0;
             int lineNo = 0;
 
             foreach (string rawLine in File.ReadLines(path))
             {
                 lineNo++;
                 string line = rawLine.Trim();
-                if (line.Length == 0 || line.StartsWith("#")) continue;
+                if (line.Length == 0) continue;
+
+                if (line[0] == '#')
+                {
+                    if (line.StartsWith(OriginalVerticesKey, StringComparison.Ordinal))
+                    {
+                        List<Vertex3D> originals = ParseOriginalVertices(line, lineNo);
+                        if (originals.Count > 0)
+                        {
+                            current ??= NewModel(null);
+                            current.SetOriginalState(originals);
+                        }
+                    }
+                    continue;
+                }
+
+                line = StripInlineComment(line);
+                if (line.Length == 0) continue;
 
                 string[] tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 switch (tokens[0].ToLowerInvariant())
@@ -43,100 +55,105 @@ namespace CGLab6
 
                     case "f":
                         current ??= NewModel(null);
-                        current.Faces.Add(ParseFace(tokens, current.Vertices.Count, lineNo));
+                        current.Faces.Add(ParseFace(tokens, vertexOffset, vertexOffset + current.Vertices.Count, lineNo));
                         break;
 
                     case "o":
+                        if (current == null)
+                        {
+                            current = NewModel(NameFrom(tokens));
+                        }
+                        else if (current.Faces.Count > 0)
+                        {
+                            FinishCurrentModel(models, ref current, ref vertexOffset);
+                            current = NewModel(NameFrom(tokens));
+                        }
+                        else
+                        {
+                            string? objectName = NameFrom(tokens);
+                            if (!string.IsNullOrWhiteSpace(objectName)) current.ModelName = objectName;
+                        }
+                        break;
+
                     case "g":
-                        current = NewModel(tokens.Length > 1 ? string.Join(" ", tokens.Skip(1)) : null);
+                        if (current == null) current = NewModel(NameFrom(tokens));
                         break;
 
                     default:
-                        // Прочие записи (vn, vt, l, s, mtllib, usemtl ...) пропускаем:
-                        // они не влияют на геометрию каркасной модели.
                         break;
                 }
             }
 
-            if (current != null) models.Add(current);
+            FinishCurrentModel(models, ref current, ref vertexOffset);
+
             if (models.Count == 0)
                 throw new ModelFileFormatException("В файле нет ни одной вершины (запись \"v\").");
+            if (models.All(m => m.Faces.Count == 0))
+                throw new ModelFileFormatException("В файле нет ни одной грани (запись \"f\").");
 
-            foreach (var model in models)
+            foreach (Polyhedron model in models)
             {
-                if (model.Faces.Any(f => f.VertexIndices.Any(i => i < 0 || i >= model.Vertices.Count)))
-                    throw new ModelFileFormatException("В файле есть грань со ссылкой на несуществующую вершину.");
+                List<Vertex3D>? originals = model.GetOriginalVertices();
+                if (originals == null || originals.Count != model.Vertices.Count)
+                    model.CaptureOriginalState();
             }
 
-            RestoreOriginalState(models, path);
             return models;
         }
 
-
-        public static bool HasOriginalState(Polyhedron model) => _lastLoadedOriginals.ContainsKey(model);
-
-        public static void ResetToOriginal(Polyhedron model)
-        {
-            if (_lastLoadedOriginals.TryGetValue(model, out var vertices))
-                model.SetVertices(vertices.Select(v => v.Clone()).ToList());
-            else
-                throw new ModelFileFormatException("В загруженной модели нет сохраненного исходного состояния.");
-        }
-
-        public static void Save(string path, IObjModel model, bool saveOriginalState = false)
-        {
-            var models = new[] { model };
-            var originals = saveOriginalState
-                ? new List<List<Vertex3D>> { OriginalOf(model) }
-                : null;
-            SaveCore(path, models, originals);
-        }
-
-        public static void SaveAll(string path, IEnumerable<IObjModel> models, bool saveOriginalState = false)
-        {
-            var list = models.ToList();
-            var originals = saveOriginalState
-                ? list.Select(OriginalOf).ToList()
-                : null;
-            SaveCore(path, list, originals);
-        }
-
-        public static void SaveOriginalState(string path, IObjModel model)
-        {
-            Save(path, model, saveOriginalState: true);
-        }
-
-        private static void SaveCore(string path, IList<IObjModel> models, List<List<Vertex3D>>? originals)
+        public static void Save(string path, IObjModel model)
         {
             var culture = CultureInfo.InvariantCulture;
             using var writer = new StreamWriter(path, false);
 
             writer.WriteLine("# Wavefront OBJ - exported by CGLab6");
-            for (int mi = 0; mi < models.Count; mi++)
+            writer.WriteLine("o " + NameOf(model));
+
+            foreach (Vertex3D v in model.Vertices)
+                writer.WriteLine(string.Format(culture, "v {0} {1} {2}", v.X, v.Y, v.Z));
+
+            foreach (Polygon face in model.Faces)
             {
-                IObjModel model = models[mi];
-                string name = NameOf(model);
-                writer.WriteLine("o " + name);
-
-                foreach (Vertex3D v in model.Vertices)
-                    writer.WriteLine(string.Format(culture, "v {0} {1} {2}", v.X, v.Y, v.Z));
-
-                foreach (Polygon face in model.Faces)
-                {
-                    string indices = string.Join(" ", face.VertexIndices.Select(i => (i + 1).ToString(culture)));
-                    writer.WriteLine("f " + indices);
-                }
-
-                if (originals != null && originals[mi].Count > 0)
-                {
-                    writer.WriteLine(NameKey + name);
-                    writer.WriteLine(OriginalVerticesKey + string.Join(";",
-                        originals[mi].Select(v => string.Format(culture, "{0},{1},{2}", v.X, v.Y, v.Z))));
-                    writer.WriteLine(OriginalFacesKey + string.Join(";",
-                        model.Faces.Select(f => string.Join(",", f.VertexIndices))));
-                }
+                string indices = string.Join(" ", face.VertexIndices.Select(i => (i + 1).ToString(culture)));
+                writer.WriteLine("f " + indices);
             }
+
+            List<Vertex3D> originals = OriginalOf(model);
+            if (originals.Count > 0)
+                writer.WriteLine(OriginalVerticesKey + string.Join(";",
+                    originals.Select(v => string.Format(culture, "{0},{1},{2}", v.X, v.Y, v.Z))));
         }
+
+        private static void FinishCurrentModel(List<Polyhedron> models, ref Polyhedron? current, ref int vertexOffset)
+        {
+            if (current == null) return;
+            if (current.Vertices.Count == 0 && current.Faces.Count == 0)
+            {
+                current = null;
+                return;
+            }
+
+            foreach (Polygon face in current.Faces)
+                foreach (int index in face.VertexIndices)
+                    if (index < 0 || index >= current.Vertices.Count)
+                        throw new ModelFileFormatException(
+                            $"Объект \"{current.ModelName ?? "Model"}\": грань ссылается на несуществующую вершину (индекс {index + 1}).");
+
+            vertexOffset += current.Vertices.Count;
+            models.Add(current);
+            current = null;
+        }
+
+        private static string StripInlineComment(string line)
+        {
+            int hash = line.IndexOf('#');
+            if (hash > 0 && char.IsWhiteSpace(line[hash - 1]))
+                return line.Substring(0, hash).TrimEnd();
+            return line;
+        }
+
+        private static string? NameFrom(string[] tokens) =>
+            tokens.Length > 1 ? string.Join(" ", tokens.Skip(1)) : null;
 
         private static Vertex3D ParseVertex(string[] tokens, int lineNo)
         {
@@ -149,7 +166,7 @@ namespace CGLab6
                 ParseDouble(tokens[3], lineNo, "Z"));
         }
 
-        private static Polygon ParseFace(string[] tokens, int vertexCount, int lineNo)
+        private static Polygon ParseFace(string[] tokens, int vertexOffset, int vertexCountSoFar, int lineNo)
         {
             if (tokens.Length < 4)
                 throw new ModelFileFormatException($"Строка {lineNo}: грань должна иметь минимум 3 вершины.");
@@ -162,11 +179,20 @@ namespace CGLab6
                 if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int index))
                     throw new ModelFileFormatException($"Строка {lineNo}: некорректный индекс вершины \"{token}\" в грани.");
 
-                if (index < 0) index += vertexCount; 
-                if (index == 0 || index > vertexCount)
-                    throw new ModelFileFormatException($"Строка {lineNo}: индекс вершины {index} вне диапазона.");
+                if (index < 0)
+                {
+                    index = vertexCountSoFar + index + 1;
+                    if (index < 1)
+                        throw new ModelFileFormatException($"Строка {lineNo}: индекс вершины вне диапазона.");
+                }
+                if (index == 0)
+                    throw new ModelFileFormatException($"Строка {lineNo}: индекс вершины не может быть 0.");
 
-                polygon.VertexIndices.Add(index - 1);
+                int local = index - vertexOffset;
+                if (local < 1)
+                    throw new ModelFileFormatException($"Строка {lineNo}: индекс вершины {index} ссылается на другой объект.");
+
+                polygon.VertexIndices.Add(local - 1);
             }
             return polygon;
         }
@@ -179,6 +205,22 @@ namespace CGLab6
             return value;
         }
 
+        private static List<Vertex3D> ParseOriginalVertices(string line, int lineNo)
+        {
+            var result = new List<Vertex3D>();
+            string payload = line.Substring(OriginalVerticesKey.Length);
+            foreach (string triple in payload.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] parts = triple.Split(',');
+                if (parts.Length < 3)
+                    throw new ModelFileFormatException($"Строка {lineNo}: некорректная запись исходной вершины \"{triple}\".");
+                result.Add(new Vertex3D(
+                    ParseDouble(parts[0], lineNo, "X"),
+                    ParseDouble(parts[1], lineNo, "Y"),
+                    ParseDouble(parts[2], lineNo, "Z")));
+            }
+            return result;
+        }
 
         private static Polyhedron NewModel(string? name)
         {
@@ -193,43 +235,11 @@ namespace CGLab6
             return "Model";
         }
 
-        private static List<Vertex3D> OriginalOf(IObjModel model) =>
-            model.Vertices.Select(v => v.Clone()).ToList();
-
-        private static readonly Dictionary<Polyhedron, List<Vertex3D>> _lastLoadedOriginals = new();
-
-        private static void RestoreOriginalState(List<Polyhedron> models, string path)
+        private static List<Vertex3D> OriginalOf(IObjModel model)
         {
-            _lastLoadedOriginals.Clear();
-
-            foreach (string rawLine in File.ReadLines(path))
-            {
-                string line = rawLine.Trim();
-                if (!line.StartsWith(OriginalVerticesKey)) continue;
-
-                string payload = line.Substring(OriginalVerticesKey.Length);
-                var vertices = new List<Vertex3D>();
-                foreach (string triple in payload.Split(';', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    string[] parts = triple.Split(',');
-                    if (parts.Length < 3) continue;
-                    vertices.Add(new Vertex3D(
-                        double.Parse(parts[0], CultureInfo.InvariantCulture),
-                        double.Parse(parts[1], CultureInfo.InvariantCulture),
-                        double.Parse(parts[2], CultureInfo.InvariantCulture)));
-                }
-
-                if (vertices.Count == 0) continue;
-
-                Polyhedron last = models[models.Count - 1];
-                _lastLoadedOriginals[last] = vertices;
-
-
-                var loaded = last.Vertices.Select(v => v.Clone()).ToList();
-                last.SetVertices(vertices);
-                last.CaptureOriginalState();
-                last.SetVertices(loaded);
-            }
+            if (model is Polyhedron p && p.HasOriginalState)
+                return p.GetOriginalVertices() ?? new List<Vertex3D>();
+            return model.Vertices.Select(v => v.Clone()).ToList();
         }
     }
 }

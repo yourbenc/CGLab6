@@ -11,10 +11,13 @@ namespace CGLab6
 {
     public partial class MainWindow : Window
     {
+        private const string LoadedModelTitle = "Загруженная модель (.obj)";
+
         private Polyhedron? _currentPolyhedron;
         private string _shapeName = "";
 
-        // Путь к файлу, из которого была загружена текущая модель (null - встроенный многогранник).
+        private Polyhedron? _loadedModel;
+
         private string? _loadedModelPath;
 
         public MainWindow()
@@ -44,23 +47,25 @@ namespace CGLab6
             if (ShapeComboBox.SelectedItem is not ComboBoxItem selectedItem) return;
             _shapeName = selectedItem.Content?.ToString() ?? "Тетраэдр";
 
-            if (_shapeName == "Загруженная модель (.obj)")
+            if (_shapeName == LoadedModelTitle)
             {
-                if (_currentPolyhedron == null)
+                if (_loadedModel == null)
                 {
                     LoadModelFromFile(GetModelPathOrShowDialog());
-                    if (_currentPolyhedron == null)
+                    if (_loadedModel == null)
                     {
                         InfoText.Text = "Модель не выбрана.\nУкажите .obj файл и нажмите \"Загрузить\".";
                         RenderCanvas.Children.Clear();
                         return;
                     }
                 }
+                _currentPolyhedron = _loadedModel;
+                _shapeName = _loadedModel.ModelName
+                    ?? (_loadedModelPath != null ? System.IO.Path.GetFileNameWithoutExtension(_loadedModelPath) : _shapeName);
                 RefreshView();
                 return;
             }
 
-            _loadedModelPath = null;
             _currentPolyhedron = _shapeName switch
             {
                 "Тетраэдр" => Polyhedron.CreateTetrahedron(80),
@@ -111,9 +116,11 @@ namespace CGLab6
 
         private void LoadModelFromFile(string path)
         {
+            if (string.IsNullOrWhiteSpace(path)) return;
             try
             {
                 Polyhedron model = ObjIO.Load(path);
+                _loadedModel = model;
                 _currentPolyhedron = model;
                 _loadedModelPath = path;
                 _shapeName = string.IsNullOrWhiteSpace(model.ModelName)
@@ -154,8 +161,9 @@ namespace CGLab6
 
             try
             {
-                ObjIO.Save(dialog.FileName, _currentPolyhedron, saveOriginalState: true);
-                _loadedModelPath = dialog.FileName;
+                ObjIO.Save(dialog.FileName, _currentPolyhedron);
+                if (_currentPolyhedron == _loadedModel)
+                    _loadedModelPath = dialog.FileName;
                 InfoText.Text += $"\nСохранено: {dialog.FileName}";
             }
             catch (Exception ex)
@@ -167,7 +175,7 @@ namespace CGLab6
 
         private string SuggestFileName()
         {
-            if (!string.IsNullOrEmpty(_loadedModelPath))
+            if (_currentPolyhedron == _loadedModel && !string.IsNullOrEmpty(_loadedModelPath))
                 return System.IO.Path.GetFileName(_loadedModelPath);
             string baseName = _shapeName.Length > 0 ? _shapeName : "Model";
             foreach (char c in System.IO.Path.GetInvalidFileNameChars())
@@ -177,11 +185,10 @@ namespace CGLab6
 
         private void SelectLoadedModelItemSilently()
         {
-            const string loadedTitle = "Загруженная модель (.obj)";
             int index = -1;
             for (int i = 0; i < ShapeComboBox.Items.Count; i++)
             {
-                if ((ShapeComboBox.Items[i] as ComboBoxItem)?.Content?.ToString() == loadedTitle)
+                if ((ShapeComboBox.Items[i] as ComboBoxItem)?.Content?.ToString() == LoadedModelTitle)
                 {
                     index = i;
                     break;
@@ -198,7 +205,8 @@ namespace CGLab6
         {
             if (_currentPolyhedron == null) return;
             var center = _currentPolyhedron.GetCenter();
-            string source = _loadedModelPath != null ? "файл: " + System.IO.Path.GetFileName(_loadedModelPath) : "встроенная модель";
+            bool isLoaded = _currentPolyhedron == _loadedModel && _loadedModelPath != null;
+            string source = isLoaded ? "файл: " + System.IO.Path.GetFileName(_loadedModelPath) : "встроенная модель";
             InfoText.Text = $"Фигура: {_shapeName}\n" +
                             $"Источник: {source}\n" +
                             $"Вершин: {_currentPolyhedron.Vertices.Count}\n" +

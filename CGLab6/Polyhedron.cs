@@ -13,15 +13,15 @@ namespace CGLab6
 
         private List<Vertex3D>? _originalVertices;
 
-        public void SetVertices(List<Vertex3D> vertices)
+        public void CaptureOriginalState() => SetOriginalState(Vertices);
+
+        public void SetOriginalState(IEnumerable<Vertex3D> vertices)
         {
-            Vertices = vertices;
+            _originalVertices = vertices.Select(v => v.Clone()).ToList();
         }
 
-        public void CaptureOriginalState()
-        {
-            _originalVertices = Vertices.Select(v => v.Clone()).ToList();
-        }
+        public List<Vertex3D>? GetOriginalVertices() =>
+            _originalVertices?.Select(v => v.Clone()).ToList();
 
         public bool HasOriginalState => _originalVertices != null;
 
