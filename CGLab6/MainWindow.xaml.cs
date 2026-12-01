@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -264,6 +264,73 @@ namespace CGLab6
                 _ => Transformations.ReflectionXY()
             });
 
+        // Переключение проекции: геометрия многогранника не меняется,
+        // пересчитываются только экранные координаты его вершин.
+        private void ProjectionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Событие может сработать во время InitializeComponent(),
+            // когда остальные элементы интерфейса ещё не созданы.
+            if (RenderCanvas == null || _currentPolyhedron == null) return;
+            DrawWireframe(_currentPolyhedron, RenderCanvas);
+        }
+
+        // Вращение вокруг произвольной прямой, заданной точками A и B.
+        private void RotateLine_Click(object sender, RoutedEventArgs e) =>
+            ApplyTransform(_ =>
+            {
+                double ax = ParseNumber(LineAXTextBox.Text, "X точки A");
+                double ay = ParseNumber(LineAYTextBox.Text, "Y точки A");
+                double az = ParseNumber(LineAZTextBox.Text, "Z точки A");
+                double bx = ParseNumber(LineBXTextBox.Text, "X точки B");
+                double by = ParseNumber(LineBYTextBox.Text, "Y точки B");
+                double bz = ParseNumber(LineBZTextBox.Text, "Z точки B");
+                double angle = ParseNumber(AngleTextBox.Text, "угла");
+
+                return RotationAroundLine(ax, ay, az, bx, by, bz, angle);
+            });
+
+        // Матрица Родрига: T(A) * R(u, угол) * T(-A),
+        // где u — единичный направляющий вектор (B-A)/|B-A|.
+        private static Matrix4x4 RotationAroundLine(
+            double ax, double ay, double az,
+            double bx, double by, double bz,
+            double degrees)
+        {
+            double ux = bx - ax;
+            double uy = by - ay;
+            double uz = bz - az;
+            double length = Math.Sqrt(ux * ux + uy * uy + uz * uz);
+
+            if (length < 1e-10)
+                throw new ArgumentException("Точки A и B должны быть разными.");
+
+            ux /= length;
+            uy /= length;
+            uz /= length;
+
+            double angle = degrees * Math.PI / 180.0;
+            double c = Math.Cos(angle);
+            double s = Math.Sin(angle);
+            double t = 1.0 - c;
+
+            var rotation = Matrix4x4.Identity();
+            rotation[0, 0] = c + ux * ux * t;
+            rotation[0, 1] = ux * uy * t - uz * s;
+            rotation[0, 2] = ux * uz * t + uy * s;
+
+            rotation[1, 0] = uy * ux * t + uz * s;
+            rotation[1, 1] = c + uy * uy * t;
+            rotation[1, 2] = uy * uz * t - ux * s;
+
+            rotation[2, 0] = uz * ux * t - uy * s;
+            rotation[2, 1] = uz * uy * t + ux * s;
+            rotation[2, 2] = c + uz * uz * t;
+
+            return Transformations.Translation(ax, ay, az)
+                   * rotation
+                   * Transformations.Translation(-ax, -ay, -az);
+        }
+
         private void Reset_Click(object sender, RoutedEventArgs e)
         {
             bool isLoaded = _currentPolyhedron == _loadedModel && _loadedModelPath != null;
@@ -287,29 +354,80 @@ namespace CGLab6
             if (_currentPolyhedron != null) DrawWireframe(_currentPolyhedron, RenderCanvas);
         }
 
+        // Аксонометрия: изометрическая ортографическая проекция.
+        // Перспектива: тот же вид, но дополнительно делим на W = 1 - Zвид / distance.
+        // Оба варианта вычисляются матрицами без изменения координат модели.
         private void DrawWireframe(IObjModel poly, Canvas canvas)
         {
             canvas.Children.Clear();
-            double w = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;
-            double h = canvas.ActualHeight > 0 ? canvas.ActualHeight : 400;
-            double offsetX = w / 2;
-            double offsetY = h / 2;
+            if (poly.Vertices.Count == 0) return;
+
+            double width = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;
+            double height = canvas.ActualHeight > 0 ? canvas.ActualHeight : 400;
+            double offsetX = width / 2.0;
+            double offsetY = height / 2.0;
+
+            // Ортонормированный базис: видим три координатные оси.
+            double sqrt2 = Math.Sqrt(2.0);
+            double sqrt3 = Math.Sqrt(3.0);
+            double sqrt6 = Math.Sqrt(6.0);
+            var view = Matrix4x4.Identity();
+            view[0, 0] = 1.0 / sqrt2;
+            view[0, 1] = 0;
+            view[0, 2] = -1.0 / sqrt2;
+            view[1, 0] = -1.0 / sqrt6;
+            view[1, 1] = 2.0 / sqrt6;
+            view[1, 2] = -1.0 / sqrt6;
+            view[2, 0] = 1.0 / sqrt3;
+            view[2, 1] = 1.0 / sqrt3;
+            view[2, 2] = 1.0 / sqrt3;
+
+            Matrix4x4 projection = view;
+            if (ProjectionComboBox?.SelectedIndex == 1)
+            {
+                // Камера находится на положительной оси Z вида.
+                // Выбираем расстояние так, чтобы все вершины были перед камерой.
+                double maxDepth = 0;
+                foreach (Vertex3D vertex in poly.Vertices)
+                {
+                    double depth = (vertex.X + vertex.Y + vertex.Z) / sqrt3;
+                    maxDepth = Math.Max(maxDepth, depth);
+                }
+
+                double distance = Math.Max(600.0, maxDepth + 300.0);
+                var perspective = Matrix4x4.Identity();
+                perspective[3, 2] = -1.0 / distance;
+                projection = perspective * view;
+            }
+
+            // Проецируем каждую вершину только один раз.
+            var screenPoints = new Point[poly.Vertices.Count];
+            for (int i = 0; i < poly.Vertices.Count; i++)
+            {
+                Vertex3D point = projection.Transform(poly.Vertices[i]);
+                screenPoints[i] = new Point(point.X + offsetX, -point.Y + offsetY);
+            }
 
             foreach (var face in poly.Faces)
             {
                 for (int i = 0; i < face.VertexIndices.Count; i++)
                 {
-                    int idx1 = face.VertexIndices[i];
-                    int idx2 = face.VertexIndices[(i + 1) % face.VertexIndices.Count];
-                    Vertex3D v1 = poly.Vertices[idx1];
-                    Vertex3D v2 = poly.Vertices[idx2];
-                    Point p1 = new Point(v1.X + offsetX, -v1.Y + offsetY);
-                    Point p2 = new Point(v2.X + offsetX, -v2.Y + offsetY);
+                    int index1 = face.VertexIndices[i];
+                    int index2 = face.VertexIndices[(i + 1) % face.VertexIndices.Count];
+                    if (index1 < 0 || index1 >= screenPoints.Length ||
+                        index2 < 0 || index2 >= screenPoints.Length)
+                        continue;
+
+                    Point p1 = screenPoints[index1];
+                    Point p2 = screenPoints[index2];
                     canvas.Children.Add(new Line
                     {
-                        X1 = p1.X, Y1 = p1.Y,
-                        X2 = p2.X, Y2 = p2.Y,
-                        Stroke = Brushes.Lime, StrokeThickness = 2
+                        X1 = p1.X,
+                        Y1 = p1.Y,
+                        X2 = p2.X,
+                        Y2 = p2.Y,
+                        Stroke = Brushes.Lime,
+                        StrokeThickness = 2
                     });
                 }
             }
