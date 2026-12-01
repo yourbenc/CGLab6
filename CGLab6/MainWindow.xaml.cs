@@ -51,7 +51,19 @@ namespace CGLab6
             {
                 if (_loadedModel == null)
                 {
-                    LoadModelFromFile(GetModelPathOrShowDialog());
+                    var dialog = new OpenFileDialog
+                    {
+                        Title = "Выберите файл модели",
+                        Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*"
+                    };
+                    if (dialog.ShowDialog() != true)
+                    {
+                        InfoText.Text = "Модель не выбрана.\nУкажите .obj файл и нажмите \"Загрузить\".";
+                        RenderCanvas.Children.Clear();
+                        return;
+                    }
+                    ModelPathTextBox.Text = dialog.FileName;
+                    LoadModelFromFile(dialog.FileName);
                     if (_loadedModel == null)
                     {
                         InfoText.Text = "Модель не выбрана.\nУкажите .obj файл и нажмите \"Загрузить\".";
@@ -78,40 +90,16 @@ namespace CGLab6
             RefreshView();
         }
 
-        private string GetModelPathOrShowDialog()
-        {
-            string path = ModelPathTextBox.Text.Trim();
-            if (path.Length > 0) return path;
-
-            var dialog = new OpenFileDialog
-            {
-                Title = "Выберите файл модели",
-                Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*"
-            };
-            if (dialog.ShowDialog() == true)
-            {
-                ModelPathTextBox.Text = dialog.FileName;
-                return dialog.FileName;
-            }
-            return "";
-        }
-
-        private void Browse_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new OpenFileDialog
-            {
-                Title = "Выберите файл модели",
-                Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*"
-            };
-            if (dialog.ShowDialog() == true)
-                ModelPathTextBox.Text = dialog.FileName;
-        }
-
         private void Load_Click(object sender, RoutedEventArgs e)
         {
-            string path = GetModelPathOrShowDialog();
-            if (path.Length == 0) return;
-            LoadModelFromFile(path);
+            var dialog = new OpenFileDialog
+            {
+                Title = "Выберите файл модели",
+                Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*"
+            };
+            if (dialog.ShowDialog() != true) return;
+            ModelPathTextBox.Text = dialog.FileName;
+            LoadModelFromFile(dialog.FileName);
         }
 
         private void LoadModelFromFile(string path)
@@ -120,6 +108,7 @@ namespace CGLab6
             try
             {
                 Polyhedron model = ObjIO.Load(path);
+                model.CaptureOriginalState();
                 _loadedModel = model;
                 _currentPolyhedron = model;
                 _loadedModelPath = path;
@@ -291,12 +280,20 @@ namespace CGLab6
 
         private void Reset_Click(object sender, RoutedEventArgs e)
         {
-            // Для встроенных многогранников пересоздаем фигуру, для загруженной
-            // из файла - возвращаем вершины к исходному состоянию.
-            if (_currentPolyhedron != null && _currentPolyhedron.ResetToOriginal())
-                RefreshView();
+            bool isLoaded = _currentPolyhedron == _loadedModel && _loadedModelPath != null;
+
+            if (isLoaded)
+            {
+                if (_currentPolyhedron != null && _currentPolyhedron.ResetToOriginal())
+                    RefreshView();
+                else
+                    MessageBox.Show("Для этой модели нет сохранённого исходного состояния.",
+                        "Сброс фигуры", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
             else
+            {
                 UpdateShape();
+            }
         }
 
         private void RenderCanvas_SizeChanged(object sender, SizeChangedEventArgs e)

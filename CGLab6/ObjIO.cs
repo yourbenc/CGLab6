@@ -8,8 +8,6 @@ namespace CGLab6
 {
     public static class ObjIO
     {
-        private const string OriginalVerticesKey = "# original_vertices=";
-
         public static Polyhedron Load(string path) => LoadAll(path).First();
 
         public static List<Polyhedron> LoadAll(string path)
@@ -29,18 +27,7 @@ namespace CGLab6
                 if (line.Length == 0) continue;
 
                 if (line[0] == '#')
-                {
-                    if (line.StartsWith(OriginalVerticesKey, StringComparison.Ordinal))
-                    {
-                        List<Vertex3D> originals = ParseOriginalVertices(line, lineNo);
-                        if (originals.Count > 0)
-                        {
-                            current ??= NewModel(null);
-                            current.SetOriginalState(originals);
-                        }
-                    }
                     continue;
-                }
 
                 line = StripInlineComment(line);
                 if (line.Length == 0) continue;
@@ -91,13 +78,6 @@ namespace CGLab6
             if (models.All(m => m.Faces.Count == 0))
                 throw new ModelFileFormatException("В файле нет ни одной грани (запись \"f\").");
 
-            foreach (Polyhedron model in models)
-            {
-                List<Vertex3D>? originals = model.GetOriginalVertices();
-                if (originals == null || originals.Count != model.Vertices.Count)
-                    model.CaptureOriginalState();
-            }
-
             return models;
         }
 
@@ -118,10 +98,6 @@ namespace CGLab6
                 writer.WriteLine("f " + indices);
             }
 
-            List<Vertex3D> originals = OriginalOf(model);
-            if (originals.Count > 0)
-                writer.WriteLine(OriginalVerticesKey + string.Join(";",
-                    originals.Select(v => string.Format(culture, "{0},{1},{2}", v.X, v.Y, v.Z))));
         }
 
         private static void FinishCurrentModel(List<Polyhedron> models, ref Polyhedron? current, ref int vertexOffset)
@@ -205,23 +181,6 @@ namespace CGLab6
             return value;
         }
 
-        private static List<Vertex3D> ParseOriginalVertices(string line, int lineNo)
-        {
-            var result = new List<Vertex3D>();
-            string payload = line.Substring(OriginalVerticesKey.Length);
-            foreach (string triple in payload.Split(';', StringSplitOptions.RemoveEmptyEntries))
-            {
-                string[] parts = triple.Split(',');
-                if (parts.Length < 3)
-                    throw new ModelFileFormatException($"Строка {lineNo}: некорректная запись исходной вершины \"{triple}\".");
-                result.Add(new Vertex3D(
-                    ParseDouble(parts[0], lineNo, "X"),
-                    ParseDouble(parts[1], lineNo, "Y"),
-                    ParseDouble(parts[2], lineNo, "Z")));
-            }
-            return result;
-        }
-
         private static Polyhedron NewModel(string? name)
         {
             var model = new Polyhedron();
@@ -235,11 +194,5 @@ namespace CGLab6
             return "Model";
         }
 
-        private static List<Vertex3D> OriginalOf(IObjModel model)
-        {
-            if (model is Polyhedron p && p.HasOriginalState)
-                return p.GetOriginalVertices() ?? new List<Vertex3D>();
-            return model.Vertices.Select(v => v.Clone()).ToList();
-        }
     }
 }
