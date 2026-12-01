@@ -29,11 +29,6 @@ namespace CGLab6
             UpdateShape();
         }
 
-        private void ProjectionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (_currentPolyhedron != null) RefreshView();
-        }
-
         private void UpdateShape()
         {
             if (ShapeComboBox.SelectedItem is not ComboBoxItem selectedItem) return;
@@ -72,7 +67,13 @@ namespace CGLab6
         }
 
         private (double x, double y, double z) ReadXYZ() =>
-            (ParseNumber(XTextBox.Text, "X"), ParseNumber(YTextBox.Text, "Y"), ParseNumber(ZTextBox.Text, "Z"));
+            (ParseNumber(XTextBox.Text, "X смещения"), ParseNumber(YTextBox.Text, "Y смещения"), ParseNumber(ZTextBox.Text, "Z смещения"));
+
+        // Отдельные значения для масштаба: поля смещения больше не влияют на масштабирование.
+        private (double sx, double sy, double sz) ReadScaleXYZ() =>
+            (ParseNumber(ScaleXTextBox.Text, "X масштаба"),
+             ParseNumber(ScaleYTextBox.Text, "Y масштаба"),
+             ParseNumber(ScaleZTextBox.Text, "Z масштаба"));
 
         private (char axis, double angle) ReadRotation()
         {
@@ -80,12 +81,6 @@ namespace CGLab6
             double angle = ParseNumber(AngleTextBox.Text, "угла");
             return (axis, angle);
         }
-
-        private static Vertex3D ReadPoint(TextBox xTextBox, TextBox yTextBox, TextBox zTextBox, string pointName) =>
-            new Vertex3D(
-                ParseNumber(xTextBox.Text, $"X точки {pointName}"),
-                ParseNumber(yTextBox.Text, $"Y точки {pointName}"),
-                ParseNumber(zTextBox.Text, $"Z точки {pointName}"));
 
         private void ApplyTransform(Func<Polyhedron, Matrix4x4> createMatrix)
         {
@@ -106,25 +101,16 @@ namespace CGLab6
             ApplyTransform(_ => { var (x, y, z) = ReadXYZ(); return Transformations.Translation(x, y, z); });
 
         private void Scale_Click(object sender, RoutedEventArgs e) =>
-            ApplyTransform(_ => { var (x, y, z) = ReadXYZ(); return Transformations.Scaling(x, y, z); });
+            ApplyTransform(_ => { var (sx, sy, sz) = ReadScaleXYZ(); return Transformations.Scaling(sx, sy, sz); });
 
         private void ScaleCenter_Click(object sender, RoutedEventArgs e) =>
-            ApplyTransform(p => { var (x, y, z) = ReadXYZ(); return Transformations.ScalingAroundCenter(x, y, z, p.GetCenter()); });
+            ApplyTransform(p => { var (sx, sy, sz) = ReadScaleXYZ(); return Transformations.ScalingAroundCenter(sx, sy, sz, p.GetCenter()); });
 
         private void Rotate_Click(object sender, RoutedEventArgs e) =>
             ApplyTransform(_ => { var (axis, angle) = ReadRotation(); return Transformations.RotationAroundAxis(axis, angle); });
 
         private void RotateCenter_Click(object sender, RoutedEventArgs e) =>
             ApplyTransform(p => { var (axis, angle) = ReadRotation(); return Transformations.RotationAroundCenter(axis, angle, p.GetCenter()); });
-
-        private void RotateLine_Click(object sender, RoutedEventArgs e) =>
-            ApplyTransform(_ =>
-            {
-                Vertex3D pointA = ReadPoint(LineAXTextBox, LineAYTextBox, LineAZTextBox, "A");
-                Vertex3D pointB = ReadPoint(LineBXTextBox, LineBYTextBox, LineBZTextBox, "B");
-                double angle = ParseNumber(AngleTextBox.Text, "угла");
-                return Transformations.RotationAroundLine(pointA, pointB, angle);
-            });
 
         private void Reflect_Click(object sender, RoutedEventArgs e) =>
             ApplyTransform(_ => ((PlaneComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()) switch
@@ -150,21 +136,14 @@ namespace CGLab6
             double offsetX = w / 2;
             double offsetY = h / 2;
 
-            Matrix4x4 projection = ProjectionComboBox.SelectedIndex == 1
-                ? ProjectionMatrices.Perspective(ProjectionMatrices.CameraDistanceFor(poly))
-                : ProjectionMatrices.Axonometric();
-            var projectedVertices = new Vertex3D[poly.Vertices.Count];
-            for (int i = 0; i < poly.Vertices.Count; i++)
-                projectedVertices[i] = projection.Transform(poly.Vertices[i]);
-
             foreach (var face in poly.Faces)
             {
                 for (int i = 0; i < face.VertexIndices.Count; i++)
                 {
                     int idx1 = face.VertexIndices[i];
                     int idx2 = face.VertexIndices[(i + 1) % face.VertexIndices.Count];
-                    Vertex3D v1 = projectedVertices[idx1];
-                    Vertex3D v2 = projectedVertices[idx2];
+                    Vertex3D v1 = poly.Vertices[idx1];
+                    Vertex3D v2 = poly.Vertices[idx2];
                     Point p1 = new Point(v1.X + offsetX, -v1.Y + offsetY);
                     Point p2 = new Point(v2.X + offsetX, -v2.Y + offsetY);
                     canvas.Children.Add(new Line
