@@ -112,10 +112,10 @@ namespace CGLab6
             _ => throw new ArgumentException("Ось должна быть X, Y или Z.", nameof(axis))
         };
 
-        public static void Apply(Polyhedron polyhedron, Matrix4x4 matrix)
+        public static void Apply(IObjModel model, Matrix4x4 matrix)
         {
-            for (int i = 0; i < polyhedron.Vertices.Count; i++)
-                polyhedron.Vertices[i] = matrix.Transform(polyhedron.Vertices[i]);
+            for (int i = 0; i < model.Vertices.Count; i++)
+                model.Vertices[i] = matrix.Transform(model.Vertices[i]);
         }
     }
 }

@@ -1,12 +1,36 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CGLab6
 {
-    public class Polyhedron
+    public class Polyhedron : IObjModel
     {
         public List<Vertex3D> Vertices { get; set; } = new List<Vertex3D>();
         public List<Polygon> Faces { get; set; } = new List<Polygon>();
+
+        public string? ModelName { get; set; }
+
+        private List<Vertex3D>? _originalVertices;
+
+        public void CaptureOriginalState() => SetOriginalState(Vertices);
+
+        public void SetOriginalState(IEnumerable<Vertex3D> vertices)
+        {
+            _originalVertices = vertices.Select(v => v.Clone()).ToList();
+        }
+
+        public List<Vertex3D>? GetOriginalVertices() =>
+            _originalVertices?.Select(v => v.Clone()).ToList();
+
+        public bool HasOriginalState => _originalVertices != null;
+
+        public bool ResetToOriginal()
+        {
+            if (_originalVertices == null) return false;
+            Vertices = _originalVertices.Select(v => v.Clone()).ToList();
+            return true;
+        }
 
         public Vertex3D GetCenter()
         {
@@ -30,30 +54,33 @@ namespace CGLab6
             double s = size;
 
             p.Vertices.Add(new Vertex3D(s, s, s));
-            p.Vertices.Add(new Vertex3D(s, -s, -s)); 
-            p.Vertices.Add(new Vertex3D(-s, s, -s)); 
-            p.Vertices.Add(new Vertex3D(-s, -s, s)); 
+            p.Vertices.Add(new Vertex3D(s, -s, -s));
+            p.Vertices.Add(new Vertex3D(-s, s, -s));
+            p.Vertices.Add(new Vertex3D(-s, -s, s));
 
             p.Faces.Add(new Polygon(0, 2, 1));
             p.Faces.Add(new Polygon(0, 1, 3));
             p.Faces.Add(new Polygon(0, 3, 2));
             p.Faces.Add(new Polygon(1, 2, 3));
 
+            p.ModelName = "Тетраэдр";
+            p.CaptureOriginalState();
+
             return p;
         }
 
-        public static Polyhedron CreateHexahedron(double size = 1.0) 
+        public static Polyhedron CreateHexahedron(double size = 1.0)
         {
             var p = new Polyhedron();
             double s = size;
-            p.Vertices.Add(new Vertex3D(-s, -s, s)); 
-            p.Vertices.Add(new Vertex3D(s, -s, s)); 
-            p.Vertices.Add(new Vertex3D(s, s, s)); 
-            p.Vertices.Add(new Vertex3D(-s, s, s)); 
+            p.Vertices.Add(new Vertex3D(-s, -s, s));
+            p.Vertices.Add(new Vertex3D(s, -s, s));
+            p.Vertices.Add(new Vertex3D(s, s, s));
+            p.Vertices.Add(new Vertex3D(-s, s, s));
             p.Vertices.Add(new Vertex3D(-s, -s, -s));
-            p.Vertices.Add(new Vertex3D(s, -s, -s)); 
-            p.Vertices.Add(new Vertex3D(s, s, -s)); 
-            p.Vertices.Add(new Vertex3D(-s, s, -s)); 
+            p.Vertices.Add(new Vertex3D(s, -s, -s));
+            p.Vertices.Add(new Vertex3D(s, s, -s));
+            p.Vertices.Add(new Vertex3D(-s, s, -s));
 
             p.Faces.Add(new Polygon(0, 1, 2, 3));
             p.Faces.Add(new Polygon(5, 4, 7, 6));
@@ -61,6 +88,9 @@ namespace CGLab6
             p.Faces.Add(new Polygon(4, 5, 1, 0));
             p.Faces.Add(new Polygon(1, 5, 6, 2));
             p.Faces.Add(new Polygon(4, 0, 3, 7));
+
+            p.ModelName = "Гексаэдр";
+            p.CaptureOriginalState();
 
             return p;
         }
@@ -70,11 +100,11 @@ namespace CGLab6
             var p = new Polyhedron();
             double s = size;
 
-            p.Vertices.Add(new Vertex3D(0, s, 0)); 
+            p.Vertices.Add(new Vertex3D(0, s, 0));
             p.Vertices.Add(new Vertex3D(0, -s, 0));
-            p.Vertices.Add(new Vertex3D(s, 0, 0)); 
+            p.Vertices.Add(new Vertex3D(s, 0, 0));
             p.Vertices.Add(new Vertex3D(-s, 0, 0));
-            p.Vertices.Add(new Vertex3D(0, 0, s)); 
+            p.Vertices.Add(new Vertex3D(0, 0, s));
             p.Vertices.Add(new Vertex3D(0, 0, -s));
 
             p.Faces.Add(new Polygon(0, 4, 2));
@@ -85,6 +115,9 @@ namespace CGLab6
             p.Faces.Add(new Polygon(1, 5, 2));
             p.Faces.Add(new Polygon(1, 3, 5));
             p.Faces.Add(new Polygon(1, 4, 3));
+
+            p.ModelName = "Октаэдр";
+            p.CaptureOriginalState();
 
             return p;
         }
@@ -119,36 +152,39 @@ namespace CGLab6
                 p.Faces.Add(new Polygon(facesData[i, 0], facesData[i, 1], facesData[i, 2]));
             }
 
+            p.ModelName = "Икосаэдр";
+            p.CaptureOriginalState();
+
             return p;
         }
 
         public static Polyhedron CreateDodecahedron(double size = 1.0)
         {
             var p = new Polyhedron();
-            double phi = (1.0 + Math.Sqrt(5.0)) / 2.0; 
-            double inv_phi = 1.0 / phi;                  
+            double phi = (1.0 + Math.Sqrt(5.0)) / 2.0;
+            double inv_phi = 1.0 / phi;
             double s = size;
 
 
-            p.Vertices.Add(new Vertex3D(s, s, s));                 
-            p.Vertices.Add(new Vertex3D(s, s, -s));               
-            p.Vertices.Add(new Vertex3D(s, -s, s));                
-            p.Vertices.Add(new Vertex3D(s, -s, -s));                
-            p.Vertices.Add(new Vertex3D(-s, s, s));                 
-            p.Vertices.Add(new Vertex3D(-s, s, -s));                
-            p.Vertices.Add(new Vertex3D(-s, -s, s));                
-            p.Vertices.Add(new Vertex3D(-s, -s, -s));               
-            p.Vertices.Add(new Vertex3D(0, inv_phi * s, phi * s)); 
-            p.Vertices.Add(new Vertex3D(0, inv_phi * s, -phi * s)); 
-            p.Vertices.Add(new Vertex3D(0, -inv_phi * s, phi * s)); 
+            p.Vertices.Add(new Vertex3D(s, s, s));
+            p.Vertices.Add(new Vertex3D(s, s, -s));
+            p.Vertices.Add(new Vertex3D(s, -s, s));
+            p.Vertices.Add(new Vertex3D(s, -s, -s));
+            p.Vertices.Add(new Vertex3D(-s, s, s));
+            p.Vertices.Add(new Vertex3D(-s, s, -s));
+            p.Vertices.Add(new Vertex3D(-s, -s, s));
+            p.Vertices.Add(new Vertex3D(-s, -s, -s));
+            p.Vertices.Add(new Vertex3D(0, inv_phi * s, phi * s));
+            p.Vertices.Add(new Vertex3D(0, inv_phi * s, -phi * s));
+            p.Vertices.Add(new Vertex3D(0, -inv_phi * s, phi * s));
             p.Vertices.Add(new Vertex3D(0, -inv_phi * s, -phi * s));
-            p.Vertices.Add(new Vertex3D(inv_phi * s, phi * s, 0)); 
-            p.Vertices.Add(new Vertex3D(inv_phi * s, -phi * s, 0)); 
-            p.Vertices.Add(new Vertex3D(-inv_phi * s, phi * s, 0)); 
+            p.Vertices.Add(new Vertex3D(inv_phi * s, phi * s, 0));
+            p.Vertices.Add(new Vertex3D(inv_phi * s, -phi * s, 0));
+            p.Vertices.Add(new Vertex3D(-inv_phi * s, phi * s, 0));
             p.Vertices.Add(new Vertex3D(-inv_phi * s, -phi * s, 0));
-            p.Vertices.Add(new Vertex3D(phi * s, 0, inv_phi * s)); 
-            p.Vertices.Add(new Vertex3D(phi * s, 0, -inv_phi * s)); 
-            p.Vertices.Add(new Vertex3D(-phi * s, 0, inv_phi * s)); 
+            p.Vertices.Add(new Vertex3D(phi * s, 0, inv_phi * s));
+            p.Vertices.Add(new Vertex3D(phi * s, 0, -inv_phi * s));
+            p.Vertices.Add(new Vertex3D(-phi * s, 0, inv_phi * s));
             p.Vertices.Add(new Vertex3D(-phi * s, 0, -inv_phi * s));
 
             p.Faces.Add(new Polygon(0, 8, 4, 14, 12));
@@ -163,6 +199,9 @@ namespace CGLab6
             p.Faces.Add(new Polygon(4, 14, 5, 19, 18));
             p.Faces.Add(new Polygon(5, 9, 11, 7, 19));
             p.Faces.Add(new Polygon(6, 15, 7, 19, 18));
+
+            p.ModelName = "Додекаэдр";
+            p.CaptureOriginalState();
 
             return p;
         }

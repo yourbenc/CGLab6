@@ -1,16 +1,24 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Microsoft.Win32;
 
 namespace CGLab6
 {
     public partial class MainWindow : Window
     {
+        private const string LoadedModelTitle = "Загруженная модель (.obj)";
+
         private Polyhedron? _currentPolyhedron;
         private string _shapeName = "";
+
+        private Polyhedron? _loadedModel;
+
+        private string? _loadedModelPath;
 
         public MainWindow()
         {
@@ -33,6 +41,38 @@ namespace CGLab6
         {
             if (ShapeComboBox.SelectedItem is not ComboBoxItem selectedItem) return;
             _shapeName = selectedItem.Content?.ToString() ?? "Тетраэдр";
+
+            if (_shapeName == LoadedModelTitle)
+            {
+                if (_loadedModel == null)
+                {
+                    var dialog = new OpenFileDialog
+                    {
+                        Title = "Выберите файл модели",
+                        Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*"
+                    };
+                    if (dialog.ShowDialog() != true)
+                    {
+                        InfoText.Text = "Модель не выбрана.\nУкажите .obj файл и нажмите \"Загрузить\".";
+                        RenderCanvas.Children.Clear();
+                        return;
+                    }
+                    ModelPathTextBox.Text = dialog.FileName;
+                    LoadModelFromFile(dialog.FileName);
+                    if (_loadedModel == null)
+                    {
+                        InfoText.Text = "Модель не выбрана.\nУкажите .obj файл и нажмите \"Загрузить\".";
+                        RenderCanvas.Children.Clear();
+                        return;
+                    }
+                }
+                _currentPolyhedron = _loadedModel;
+                _shapeName = _loadedModel.ModelName
+                    ?? (_loadedModelPath != null ? System.IO.Path.GetFileNameWithoutExtension(_loadedModelPath) : _shapeName);
+                RefreshView();
+                return;
+            }
+
             _currentPolyhedron = _shapeName switch
             {
                 "Тетраэдр" => Polyhedron.CreateTetrahedron(80),
@@ -45,11 +85,114 @@ namespace CGLab6
             RefreshView();
         }
 
+        private void Load_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Выберите файл модели",
+                Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*"
+            };
+            if (dialog.ShowDialog() != true) return;
+            ModelPathTextBox.Text = dialog.FileName;
+            LoadModelFromFile(dialog.FileName);
+        }
+
+        private void LoadModelFromFile(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            try
+            {
+                Polyhedron model = ObjIO.Load(path);
+                model.CaptureOriginalState();
+                _loadedModel = model;
+                _currentPolyhedron = model;
+                _loadedModelPath = path;
+                _shapeName = string.IsNullOrWhiteSpace(model.ModelName)
+                    ? System.IO.Path.GetFileNameWithoutExtension(path)
+                    : model.ModelName!;
+
+                SelectLoadedModelItemSilently();
+                RefreshView();
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Ошибка загрузки модели", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось прочитать файл: " + ex.Message,
+                    "Ошибка загрузки модели", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPolyhedron == null)
+            {
+                MessageBox.Show("Нет модели для сохранения.", "Сохранение",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "Сохранить модель",
+                Filter = "Модели Wavefront OBJ (*.obj)|*.obj|Все файлы (*.*)|*.*",
+                FileName = SuggestFileName(),
+                DefaultExt = ".obj"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                ObjIO.Save(dialog.FileName, _currentPolyhedron);
+                if (_currentPolyhedron == _loadedModel)
+                    _loadedModelPath = dialog.FileName;
+                InfoText.Text += $"\nСохранено: {dialog.FileName}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось записать файл: " + ex.Message,
+                    "Ошибка сохранения", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private string SuggestFileName()
+        {
+            if (_currentPolyhedron == _loadedModel && !string.IsNullOrEmpty(_loadedModelPath))
+                return System.IO.Path.GetFileName(_loadedModelPath);
+            string baseName = _shapeName.Length > 0 ? _shapeName : "Model";
+            foreach (char c in System.IO.Path.GetInvalidFileNameChars())
+                baseName = baseName.Replace(c, '_');
+            return baseName + ".obj";
+        }
+
+        private void SelectLoadedModelItemSilently()
+        {
+            int index = -1;
+            for (int i = 0; i < ShapeComboBox.Items.Count; i++)
+            {
+                if ((ShapeComboBox.Items[i] as ComboBoxItem)?.Content?.ToString() == LoadedModelTitle)
+                {
+                    index = i;
+                    break;
+                }
+            }
+            if (index < 0 || ShapeComboBox.SelectedIndex == index) return;
+
+            ShapeComboBox.SelectionChanged -= ShapeComboBox_SelectionChanged;
+            ShapeComboBox.SelectedIndex = index;
+            ShapeComboBox.SelectionChanged += ShapeComboBox_SelectionChanged;
+        }
+
         private void RefreshView()
         {
             if (_currentPolyhedron == null) return;
             var center = _currentPolyhedron.GetCenter();
+            bool isLoaded = _currentPolyhedron == _loadedModel && _loadedModelPath != null;
+            string source = isLoaded ? "файл: " + System.IO.Path.GetFileName(_loadedModelPath) : "встроенная модель";
             InfoText.Text = $"Фигура: {_shapeName}\n" +
+                            $"Источник: {source}\n" +
                             $"Вершин: {_currentPolyhedron.Vertices.Count}\n" +
                             $"Граней: {_currentPolyhedron.Faces.Count}\n" +
                             $"Центр: {center}";
@@ -121,14 +264,30 @@ namespace CGLab6
                 _ => Transformations.ReflectionXY()
             });
 
-        private void Reset_Click(object sender, RoutedEventArgs e) => UpdateShape();
+        private void Reset_Click(object sender, RoutedEventArgs e)
+        {
+            bool isLoaded = _currentPolyhedron == _loadedModel && _loadedModelPath != null;
+
+            if (isLoaded)
+            {
+                if (_currentPolyhedron != null && _currentPolyhedron.ResetToOriginal())
+                    RefreshView();
+                else
+                    MessageBox.Show("Для этой модели нет сохранённого исходного состояния.",
+                        "Сброс фигуры", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                UpdateShape();
+            }
+        }
 
         private void RenderCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             if (_currentPolyhedron != null) DrawWireframe(_currentPolyhedron, RenderCanvas);
         }
 
-        private void DrawWireframe(Polyhedron poly, Canvas canvas)
+        private void DrawWireframe(IObjModel poly, Canvas canvas)
         {
             canvas.Children.Clear();
             double w = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;

@@ -26,6 +26,16 @@ namespace CGLab6
         public Vertex3D Subtract(Vertex3D v) => new Vertex3D(X - v.X, Y - v.Y, Z - v.Z);
         public Vertex3D Multiply(double scalar) => new Vertex3D(X * scalar, Y * scalar, Z * scalar);
 
+        public Vertex3D Clone() => new Vertex3D(X, Y, Z)
+        {
+            W = W,
+            NX = NX,
+            NY = NY,
+            NZ = NZ,
+            U = U,
+            V = V
+        };
+
         public override string ToString() => $"({X:F2}, {Y:F2}, {Z:F2})";
     }
 }
