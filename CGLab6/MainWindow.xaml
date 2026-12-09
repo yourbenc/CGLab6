@@ -54,6 +54,46 @@
                 <Button Content="Сохранить построенную модель (.obj)" Margin="0,5,0,0" Padding="5" Click="Save_Click"/>
                 <TextBlock Text="Пример для оси Z: точка (радиус=45, высота=-80). Значения могут быть дробными (45,5; -80,5)." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,7,0,0"/>
 
+                <Separator Margin="0,15,0,10"/>
+                <TextBlock Text="Поверхность z = f(x, y)" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock Text="Функция" Margin="0,7,0,4"/>
+                <ComboBox x:Name="SurfaceFunctionComboBox" SelectedIndex="0">
+                    <ComboBoxItem Content="Параболоид: z=(x²+y²)/60"/>
+                    <ComboBoxItem Content="Седло: z=(x²-y²)/60"/>
+                    <ComboBoxItem Content="Волна: z=30 sin(x/25) cos(y/25)"/>
+                    <ComboBoxItem Content="Рябь: z=30 cos(√(x²+y²)/20)"/>
+                    <ComboBoxItem Content="Плоскость: z=0,25x+0,15y"/>
+                </ComboBox>
+                <TextBlock Text="Диапазоны X и Y" Margin="0,8,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,4,0">
+                        <TextBlock Text="x0"/><TextBox x:Name="SurfaceX0TextBox" Text="-80"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,4,0">
+                        <TextBlock Text="x1"/><TextBox x:Name="SurfaceX1TextBox" Text="80"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,4,0">
+                        <TextBlock Text="y0"/><TextBox x:Name="SurfaceY0TextBox" Text="-80"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="3">
+                        <TextBlock Text="y1"/><TextBox x:Name="SurfaceY1TextBox" Text="80"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="Количество разбиений" Margin="0,8,0,4"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Nx:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox x:Name="SurfaceNxTextBox" Text="20" Width="50"/>
+                    <TextBlock Text="Ny:" VerticalAlignment="Center" Margin="12,0,4,0"/>
+                    <TextBox x:Name="SurfaceNyTextBox" Text="20" Width="50"/>
+                </StackPanel>
+                <Button Content="Построить поверхность" Click="BuildSurface_Click" Margin="0,9,0,0" Padding="5"/>
+                <Button Content="Сохранить поверхность (.obj)" Click="Save_Click" Margin="0,5,0,0" Padding="5"/>
+                <TextBlock Text="Сброс, смещение, повороты и масштабирование работают с построенной сеткой." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,7,0,0"/>
+
                 <TextBlock Text="Смещение (в единицах)" FontWeight="Bold" Margin="0,18,0,5"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -168,7 +208,7 @@
                 </ComboBox>
                 <Button Content="Отразить относительно плоскости" Margin="0,8,0,0" Padding="5" Click="Reflect_Click"/>
 
-                <Button Content="Сбросить фигуру" Margin="0,18,0,0" Padding="5" Click="ResetWithRevolution_Click"/>
+                <Button Content="Сбросить фигуру" Margin="0,18,0,0" Padding="5" Click="ResetWithGenerated_Click"/>
                 <TextBlock Text="Информация" Margin="0,20,0,5" FontWeight="Bold"/>
                 <TextBlock x:Name="InfoText" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>
             </StackPanel>
