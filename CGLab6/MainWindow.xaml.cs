@@ -364,9 +364,6 @@ namespace CGLab6
             if (_currentPolyhedron != null) DrawModel(_currentPolyhedron, RenderCanvas);
         }
 
-        // Аксонометрия: изометрическая ортографическая проекция.
-        // Перспектива: тот же вид, но дополнительно делим на W = 1 - Zвид / distance.
-        // Оба варианта вычисляются матрицами без изменения координат модели.
         private void DrawWireframe(IObjModel poly, Canvas canvas)
         {
             canvas.Children.Clear();
@@ -494,62 +491,14 @@ namespace CGLab6
                 Vertex3D point = projection.Transform(poly.Vertices[i]);
                 screenPoints[i] = new Point(point.X + offsetX, -point.Y + offsetY);
             }
-            var center = poly.GetCenter();
-            var faceVisible = new bool[poly.Faces.Count];
-            var faceScreenCenter = new Point[poly.Faces.Count];
-            var faceWorldCentroid = new Vertex3D[poly.Faces.Count];
-
-            for (int fi = 0; fi < poly.Faces.Count; fi++)
-            {
-                var face = poly.Faces[fi];
-                var normal = ComputeFaceNormal(poly, face);
-
-                double cx = 0, cy = 0, cz = 0;
-                foreach (int idx in face.VertexIndices)
-                {
-                    cx += poly.Vertices[idx].X;
-                    cy += poly.Vertices[idx].Y;
-                    cz += poly.Vertices[idx].Z;
-                }
-                int nv = face.VertexIndices.Count;
-                cx /= nv;
-                cy /= nv;
-                cz /= nv;
-                var centroid = new Vertex3D(cx, cy, cz);
-                faceWorldCentroid[fi] = centroid;
-
-                // Ориентируем нормаль вовне: от центра объекта к центру грани.
-                var toCentroid = centroid.Subtract(center);
-                if (Vertex3D.Dot(normal, toCentroid) < 0)
-                    normal = new Vertex3D(-normal.X, -normal.Y, -normal.Z);
-                normal = normal.Normalized();
-
-                bool visible;
-                if (perspective)
-                {
-                    var cameraPosition = forward.Multiply(distance);
-                    visible = Vertex3D.Dot(normal, cameraPosition.Subtract(centroid)) > 0;
-                }
-                else
-                {
-                    visible = Vertex3D.Dot(normal, forward) > 0;
-                }
-                faceVisible[fi] = visible;
-
-                double sx = 0, sy = 0;
-                foreach (int idx in face.VertexIndices)
-                {
-                    sx += screenPoints[idx].X;
-                    sy += screenPoints[idx].Y;
-                }
-                faceScreenCenter[fi] = new Point(sx / nv, sy / nv);
-            }
+            var outwardNormals = FaceNormalCalculator.CalculateOutwardNormals(poly);
+            var cullingService = new FaceCullingService();
+            var faceVisible = cullingService.DetermineVisibility(poly, outwardNormals, _viewDir, perspective, distance);
 
             _lastVisibleFaceCount = 0;
             foreach (bool v in faceVisible)
                 if (v) _lastVisibleFaceCount++;
 
-            // Заполненные грани.
             for (int fi = 0; fi < poly.Faces.Count; fi++)
             {
                 if (cullingEnabled && !faceVisible[fi]) continue;
@@ -569,7 +518,6 @@ namespace CGLab6
                 canvas.Children.Add(polygon);
             }
 
-            // Рёбра видимых граней (контур).
             for (int fi = 0; fi < poly.Faces.Count; fi++)
             {
                 if (cullingEnabled && !faceVisible[fi]) continue;
@@ -593,21 +541,6 @@ namespace CGLab6
             }
 
         }
-        private static Vertex3D ComputeFaceNormal(IObjModel poly, Polygon face)
-        {
-            // Метод Ньюэлла: корректен для плоской грани с любым числом вершин.
-            double nx = 0, ny = 0, nz = 0;
-            int n = face.VertexIndices.Count;
-            for (int i = 0; i < n; i++)
-            {
-                Vertex3D a = poly.Vertices[face.VertexIndices[i]];
-                Vertex3D b = poly.Vertices[face.VertexIndices[(i + 1) % n]];
-                nx += (a.Y - b.Y) * (a.Z + b.Z);
-                ny += (a.Z - b.Z) * (a.X + b.X);
-                nz += (a.X - b.X) * (a.Y + b.Y);
-            }
-            return new Vertex3D(nx, ny, nz);
-        }
 
         private Matrix4x4 BuildViewMatrix(Vertex3D viewDir, out Vertex3D forward)
         {
@@ -616,8 +549,6 @@ namespace CGLab6
             if (Math.Abs(Math.Abs(Vertex3D.Dot(worldUp, forward)) - 1.0) < 1e-6)
                 worldUp = new Vertex3D(0, 0, 1);
 
-            // Право-вверх-вперёд базис камеры.
-            // Камера находится в конце вектора forward и смотрит в центр объекта.
             var right = Vertex3D.Cross(worldUp, forward).Normalized();
             var up = Vertex3D.Cross(forward, right).Normalized();
 
