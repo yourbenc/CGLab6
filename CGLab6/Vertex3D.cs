@@ -37,5 +37,20 @@ namespace CGLab6
         };
 
         public override string ToString() => $"({X:F2}, {Y:F2}, {Z:F2})";
+        public double Length() => Math.Sqrt(X * X + Y * Y + Z * Z);
+
+        public Vertex3D Normalized()
+        {
+            double len = Length();
+            return len < 1e-12 ? new Vertex3D(0, 0, 0) : new Vertex3D(X / len, Y / len, Z / len);
+        }
+
+        public static double Dot(Vertex3D a, Vertex3D b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+        public static Vertex3D Cross(Vertex3D a, Vertex3D b) =>
+            new Vertex3D(
+                a.Y * b.Z - a.Z * b.Y,
+                a.Z * b.X - a.X * b.Z,
+                a.X * b.Y - a.Y * b.X);
     }
 }

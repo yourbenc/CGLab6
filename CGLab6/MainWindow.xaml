@@ -208,6 +208,53 @@
                 </ComboBox>
                 <Button Content="Отразить относительно плоскости" Margin="0,8,0,0" Padding="5" Click="Reflect_Click"/>
 
+                <Separator Margin="0,15,0,10"/>
+                <TextBlock Text="Лаб. 8: отсечение нелицевых граней" FontWeight="Bold" Margin="0,18,0,5"/>
+
+                <TextBlock Text="Режим отображения" Margin="0,6,0,4"/>
+                <ComboBox x:Name="RenderModeComboBox" SelectedIndex="0" Margin="0,0,0,8"
+                          SelectionChanged="RenderModeComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Грани + отсечение нелицевых"/>
+                    <ComboBoxItem Content="Каркас"/>
+                </ComboBox>
+
+                <CheckBox x:Name="AutoRotateCheckBox" Content="Автоматическое вращение"
+                          Checked="AutoRotateChanged" Unchecked="AutoRotateChanged" Margin="0,0,0,6"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+                    <TextBlock Text="Ось:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="RotateAxisComboBox" Width="55" SelectedIndex="1">
+                        <ComboBoxItem Content="X"/>
+                        <ComboBoxItem Content="Y"/>
+                        <ComboBoxItem Content="Z"/>
+                    </ComboBox>
+                    <TextBlock Text="Скорость (°):" VerticalAlignment="Center" Margin="10,0,5,0"/>
+                    <TextBox x:Name="RotateSpeedTextBox" Text="1.5" Width="45" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <TextBlock Text="Вектор обзора (объект → камера)" Margin="0,10,0,4"/>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,4,0">
+                        <TextBlock Text="Vx"/>
+                        <TextBox x:Name="ViewXTextBox" Text="1"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,4,0">
+                        <TextBlock Text="Vy"/>
+                        <TextBox x:Name="ViewYTextBox" Text="1"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Vz"/>
+                        <TextBox x:Name="ViewZTextBox" Text="1"/>
+                    </StackPanel>
+                </Grid>
+                <Button Content="Применить вектор обзора" Click="ApplyViewVector_Click" Margin="0,0,0,4"/>
+                <Button Content="Вид по умолчанию (1,1,1)" Click="DefaultViewVector_Click" Margin="0,0,0,8"/>
+
                 <Button Content="Сбросить фигуру" Margin="0,18,0,0" Padding="5" Click="ResetWithGenerated_Click"/>
                 <TextBlock Text="Информация" Margin="0,20,0,5" FontWeight="Bold"/>
                 <TextBlock x:Name="InfoText" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>

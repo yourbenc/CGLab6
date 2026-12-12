@@ -16,6 +16,13 @@ namespace CGLab6
         private Polyhedron? _currentPolyhedron;
         private string _shapeName = "";
 
+        private enum RenderMode { SolidCull, Wireframe }
+
+        private RenderMode _renderMode = RenderMode.SolidCull;
+        private bool _autoRotate;
+        private Vertex3D _viewDir = new Vertex3D(1, 1, 1);
+        private int _lastVisibleFaceCount;
+
         private Polyhedron? _loadedModel;
 
         private string? _loadedModelPath;
@@ -24,6 +31,7 @@ namespace CGLab6
         {
             InitializeComponent();
             Loaded += MainWindow_Loaded;
+            CompositionTarget.Rendering += CompositionTarget_Rendering;
         }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -196,7 +204,9 @@ namespace CGLab6
                             $"Вершин: {_currentPolyhedron.Vertices.Count}\n" +
                             $"Граней: {_currentPolyhedron.Faces.Count}\n" +
                             $"Центр: {center}";
-            DrawWireframe(_currentPolyhedron, RenderCanvas);
+            DrawModel(_currentPolyhedron, RenderCanvas);
+            if (_renderMode == RenderMode.SolidCull)
+                InfoText.Text += $"\nВидимых граней: {_lastVisibleFaceCount} / {_currentPolyhedron.Faces.Count}";
         }
 
         private static double ParseNumber(string text, string name)
@@ -271,7 +281,7 @@ namespace CGLab6
             // Событие может сработать во время InitializeComponent(),
             // когда остальные элементы интерфейса ещё не созданы.
             if (RenderCanvas == null || _currentPolyhedron == null) return;
-            DrawWireframe(_currentPolyhedron, RenderCanvas);
+            DrawModel(_currentPolyhedron, RenderCanvas);
         }
 
         // Вращение вокруг произвольной прямой, заданной точками A и B.
@@ -351,7 +361,7 @@ namespace CGLab6
 
         private void RenderCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (_currentPolyhedron != null) DrawWireframe(_currentPolyhedron, RenderCanvas);
+            if (_currentPolyhedron != null) DrawModel(_currentPolyhedron, RenderCanvas);
         }
 
         // Аксонометрия: изометрическая ортографическая проекция.
@@ -430,6 +440,257 @@ namespace CGLab6
                         StrokeThickness = 2
                     });
                 }
+            }
+        }
+        private void DrawModel(IObjModel poly, Canvas canvas)
+        {
+            canvas.Children.Clear();
+            if (poly == null || poly.Vertices.Count == 0) return;
+
+            switch (_renderMode)
+            {
+                case RenderMode.Wireframe:
+                    DrawWireframe(poly, canvas);
+                    break;
+                default:
+                    DrawSolid(poly, canvas, cullingEnabled: true);
+                    break;
+            }
+        }
+
+        private void DrawSolid(IObjModel poly, Canvas canvas, bool cullingEnabled)
+        {
+            double width = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;
+            double height = canvas.ActualHeight > 0 ? canvas.ActualHeight : 400;
+            double offsetX = width / 2.0;
+            double offsetY = height / 2.0;
+
+            bool perspective = ProjectionComboBox?.SelectedIndex == 1;
+            var view = BuildViewMatrix(_viewDir, out var forward);
+
+            double distance = 0;
+            if (perspective)
+            {
+                double maxDepth = 0;
+                foreach (Vertex3D vertex in poly.Vertices)
+                {
+                    double depth = Vertex3D.Dot(vertex, forward);
+                    maxDepth = Math.Max(maxDepth, depth);
+                }
+                distance = Math.Max(600.0, maxDepth + 300.0);
+            }
+
+            Matrix4x4 projection = view;
+            if (perspective)
+            {
+                var persp = Matrix4x4.Identity();
+                persp[3, 2] = -1.0 / distance;
+                projection = persp * view;
+            }
+
+            var screenPoints = new Point[poly.Vertices.Count];
+            for (int i = 0; i < poly.Vertices.Count; i++)
+            {
+                Vertex3D point = projection.Transform(poly.Vertices[i]);
+                screenPoints[i] = new Point(point.X + offsetX, -point.Y + offsetY);
+            }
+            var center = poly.GetCenter();
+            var faceVisible = new bool[poly.Faces.Count];
+            var faceScreenCenter = new Point[poly.Faces.Count];
+            var faceWorldCentroid = new Vertex3D[poly.Faces.Count];
+
+            for (int fi = 0; fi < poly.Faces.Count; fi++)
+            {
+                var face = poly.Faces[fi];
+                var normal = ComputeFaceNormal(poly, face);
+
+                double cx = 0, cy = 0, cz = 0;
+                foreach (int idx in face.VertexIndices)
+                {
+                    cx += poly.Vertices[idx].X;
+                    cy += poly.Vertices[idx].Y;
+                    cz += poly.Vertices[idx].Z;
+                }
+                int nv = face.VertexIndices.Count;
+                cx /= nv;
+                cy /= nv;
+                cz /= nv;
+                var centroid = new Vertex3D(cx, cy, cz);
+                faceWorldCentroid[fi] = centroid;
+
+                // Ориентируем нормаль вовне: от центра объекта к центру грани.
+                var toCentroid = centroid.Subtract(center);
+                if (Vertex3D.Dot(normal, toCentroid) < 0)
+                    normal = new Vertex3D(-normal.X, -normal.Y, -normal.Z);
+                normal = normal.Normalized();
+
+                bool visible;
+                if (perspective)
+                {
+                    var cameraPosition = forward.Multiply(distance);
+                    visible = Vertex3D.Dot(normal, cameraPosition.Subtract(centroid)) > 0;
+                }
+                else
+                {
+                    visible = Vertex3D.Dot(normal, forward) > 0;
+                }
+                faceVisible[fi] = visible;
+
+                double sx = 0, sy = 0;
+                foreach (int idx in face.VertexIndices)
+                {
+                    sx += screenPoints[idx].X;
+                    sy += screenPoints[idx].Y;
+                }
+                faceScreenCenter[fi] = new Point(sx / nv, sy / nv);
+            }
+
+            _lastVisibleFaceCount = 0;
+            foreach (bool v in faceVisible)
+                if (v) _lastVisibleFaceCount++;
+
+            // Заполненные грани.
+            for (int fi = 0; fi < poly.Faces.Count; fi++)
+            {
+                if (cullingEnabled && !faceVisible[fi]) continue;
+
+                var face = poly.Faces[fi];
+                var polygon = new System.Windows.Shapes.Polygon
+                {
+                    Fill = faceVisible[fi] ? Brushes.CornflowerBlue : Brushes.LightGray,
+                    Opacity = faceVisible[fi] ? 0.9 : 0.45,
+                    Stroke = Brushes.Navy,
+                    StrokeThickness = 1
+                };
+                var points = new PointCollection();
+                foreach (int idx in face.VertexIndices)
+                    points.Add(screenPoints[idx]);
+                polygon.Points = points;
+                canvas.Children.Add(polygon);
+            }
+
+            // Рёбра видимых граней (контур).
+            for (int fi = 0; fi < poly.Faces.Count; fi++)
+            {
+                if (cullingEnabled && !faceVisible[fi]) continue;
+                var face = poly.Faces[fi];
+                for (int i = 0; i < face.VertexIndices.Count; i++)
+                {
+                    int i1 = face.VertexIndices[i];
+                    int i2 = face.VertexIndices[(i + 1) % face.VertexIndices.Count];
+                    if (i1 < 0 || i1 >= screenPoints.Length || i2 < 0 || i2 >= screenPoints.Length)
+                        continue;
+                    canvas.Children.Add(new Line
+                    {
+                        X1 = screenPoints[i1].X,
+                        Y1 = screenPoints[i1].Y,
+                        X2 = screenPoints[i2].X,
+                        Y2 = screenPoints[i2].Y,
+                        Stroke = Brushes.RoyalBlue,
+                        StrokeThickness = 0.8
+                    });
+                }
+            }
+
+        }
+        private static Vertex3D ComputeFaceNormal(IObjModel poly, Polygon face)
+        {
+            // Метод Ньюэлла: корректен для плоской грани с любым числом вершин.
+            double nx = 0, ny = 0, nz = 0;
+            int n = face.VertexIndices.Count;
+            for (int i = 0; i < n; i++)
+            {
+                Vertex3D a = poly.Vertices[face.VertexIndices[i]];
+                Vertex3D b = poly.Vertices[face.VertexIndices[(i + 1) % n]];
+                nx += (a.Y - b.Y) * (a.Z + b.Z);
+                ny += (a.Z - b.Z) * (a.X + b.X);
+                nz += (a.X - b.X) * (a.Y + b.Y);
+            }
+            return new Vertex3D(nx, ny, nz);
+        }
+
+        private Matrix4x4 BuildViewMatrix(Vertex3D viewDir, out Vertex3D forward)
+        {
+            forward = viewDir.Normalized();
+            var worldUp = new Vertex3D(0, 1, 0);
+            if (Math.Abs(Math.Abs(Vertex3D.Dot(worldUp, forward)) - 1.0) < 1e-6)
+                worldUp = new Vertex3D(0, 0, 1);
+
+            // Право-вверх-вперёд базис камеры.
+            // Камера находится в конце вектора forward и смотрит в центр объекта.
+            var right = Vertex3D.Cross(worldUp, forward).Normalized();
+            var up = Vertex3D.Cross(forward, right).Normalized();
+
+            var view = Matrix4x4.Identity();
+            view[0, 0] = right.X; view[0, 1] = right.Y; view[0, 2] = right.Z;
+            view[1, 0] = up.X;    view[1, 1] = up.Y;    view[1, 2] = up.Z;
+            view[2, 0] = forward.X; view[2, 1] = forward.Y; view[2, 2] = forward.Z;
+            return view;
+        }
+
+        private void Redraw()
+        {
+            if (RenderCanvas == null || _currentPolyhedron == null) return;
+            DrawModel(_currentPolyhedron, RenderCanvas);
+        }
+
+        private void RenderModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (RenderModeComboBox == null) return;
+            _renderMode = RenderModeComboBox.SelectedIndex == 1
+                ? RenderMode.Wireframe
+                : RenderMode.SolidCull;
+            Redraw();
+        }
+
+        private void AutoRotateChanged(object sender, RoutedEventArgs e)
+        {
+            _autoRotate = AutoRotateCheckBox.IsChecked == true;
+        }
+
+        private void ApplyViewVector_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                _viewDir = new Vertex3D(
+                    ParseNumber(ViewXTextBox.Text, "Vx"),
+                    ParseNumber(ViewYTextBox.Text, "Vy"),
+                    ParseNumber(ViewZTextBox.Text, "Vz"));
+                Redraw();
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Ошибка параметров", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void DefaultViewVector_Click(object sender, RoutedEventArgs e)
+        {
+            ViewXTextBox.Text = "1";
+            ViewYTextBox.Text = "1";
+            ViewZTextBox.Text = "1";
+            _viewDir = new Vertex3D(1, 1, 1);
+            Redraw();
+        }
+
+        private void CompositionTarget_Rendering(object sender, EventArgs e)
+        {
+            if (!_autoRotate || _currentPolyhedron == null) return;
+            try
+            {
+                double speed = ParseNumber(RotateSpeedTextBox.Text, "скорости вращения");
+                char axis = (RotateAxisComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()?[0] ?? 'Y';
+                var center = _currentPolyhedron.GetCenter();
+                var matrix = Transformations.AroundCenter(
+                    Transformations.RotationAroundAxis(axis, speed), center);
+                Transformations.Apply(_currentPolyhedron, matrix);
+                DrawModel(_currentPolyhedron, RenderCanvas);
+            }
+            catch
+            {
+                // Некорректные параметры — вращение останавливаем.
+                _autoRotate = false;
+                AutoRotateCheckBox.IsChecked = false;
             }
         }
     }

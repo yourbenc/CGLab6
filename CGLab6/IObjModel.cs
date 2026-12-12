@@ -6,5 +6,7 @@ namespace CGLab6
     {
         List<Vertex3D> Vertices { get; }
         List<Polygon> Faces { get; }
+
+        Vertex3D GetCenter();
     }
 }

@@ -18,7 +18,7 @@ namespace CGLab6
             var models = new List<Polyhedron>();
             Polyhedron? current = null;
             int vertexOffset = 0;
-            int lineNo = 0;
+            int lineNo = 0; // для исключений
 
             foreach (string rawLine in File.ReadLines(path))
             {
