@@ -34,6 +34,7 @@ namespace CGLab6
                 ShapeComboBox.SelectedIndex = -1;
                 _revolutionPolyhedron = model;
                 _currentPolyhedron = model;
+                FitCameraToModel();
                 _shapeName = $"Фигура вращения ({axis}, {divisions} разбиений)";
                 RefreshView();
             }

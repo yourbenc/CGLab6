@@ -8,14 +8,12 @@ namespace CGLab6
         public bool[] DetermineVisibility(
             IObjModel model,
             IReadOnlyList<Vertex3D> outwardNormals,
-            Vertex3D viewDir,
-            bool perspective,
-            double cameraDistance)
+            Vertex3D cameraPosition,
+            Vertex3D viewDirection,
+            bool perspective)
         {
             var visible = new bool[model.Faces.Count];
-            var forward = viewDir.Normalized();
-
-            var cameraPosition = forward.Multiply(cameraDistance);
+            var outwardView = viewDirection.Normalized();
 
             for (int fi = 0; fi < model.Faces.Count; fi++)
             {
@@ -43,7 +41,7 @@ namespace CGLab6
                 }
                 else
                 {
-                    vis = Vertex3D.Dot(normal, forward) > 0;
+                    vis = Vertex3D.Dot(normal, outwardView) > 0;
                 }
                 visible[fi] = vis;
             }

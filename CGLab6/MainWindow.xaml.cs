@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Microsoft.Win32;
@@ -20,7 +21,10 @@ namespace CGLab6
 
         private RenderMode _renderMode = RenderMode.SolidCull;
         private bool _autoRotate;
-        private Vertex3D _viewDir = new Vertex3D(1, 1, 1);
+        private bool _isDraggingCamera;
+        private Point _lastMousePosition;
+        private Camera3D _camera = new Camera3D(new Vertex3D(600, 600, 600), new Vertex3D(-1, -1, -1));
+        private Vertex3D _cameraTarget = new Vertex3D(0, 0, 0);
         private int _lastVisibleFaceCount;
 
         private Polyhedron? _loadedModel;
@@ -75,6 +79,7 @@ namespace CGLab6
                     }
                 }
                 _currentPolyhedron = _loadedModel;
+                FitCameraToModel();
                 _shapeName = _loadedModel.ModelName
                     ?? (_loadedModelPath != null ? System.IO.Path.GetFileNameWithoutExtension(_loadedModelPath) : _shapeName);
                 RefreshView();
@@ -90,6 +95,7 @@ namespace CGLab6
                 "Додекаэдр" => Polyhedron.CreateDodecahedron(50),
                 _ => Polyhedron.CreateTetrahedron(80)
             };
+            FitCameraToModel();
             RefreshView();
         }
 
@@ -114,6 +120,7 @@ namespace CGLab6
                 model.CaptureOriginalState();
                 _loadedModel = model;
                 _currentPolyhedron = model;
+                FitCameraToModel();
                 _loadedModelPath = path;
                 _shapeName = string.IsNullOrWhiteSpace(model.ModelName)
                     ? System.IO.Path.GetFileNameWithoutExtension(path)
@@ -364,6 +371,42 @@ namespace CGLab6
             if (_currentPolyhedron != null) DrawModel(_currentPolyhedron, RenderCanvas);
         }
 
+        private void RenderCanvas_MouseLeftButtonDown(object? sender, MouseButtonEventArgs e)
+        {
+            if (_currentPolyhedron == null) return;
+            _lastMousePosition = e.GetPosition(RenderCanvas);
+            _isDraggingCamera = RenderCanvas.CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void RenderCanvas_MouseMove(object? sender, MouseEventArgs e)
+        {
+            if (!_isDraggingCamera || e.LeftButton != MouseButtonState.Pressed) return;
+
+            Point position = e.GetPosition(RenderCanvas);
+            double deltaX = position.X - _lastMousePosition.X;
+            double deltaY = position.Y - _lastMousePosition.Y;
+            _lastMousePosition = position;
+
+            _camera.OrbitAround(_cameraTarget, 'Y', deltaX * 0.5);
+            _camera.OrbitAround(_cameraTarget, _camera.GetRightDirection(), -deltaY * 0.5);
+            Redraw();
+            e.Handled = true;
+        }
+
+        private void RenderCanvas_MouseLeftButtonUp(object? sender, MouseButtonEventArgs e)
+        {
+            if (RenderCanvas.IsMouseCaptured)
+                RenderCanvas.ReleaseMouseCapture();
+            _isDraggingCamera = false;
+            e.Handled = true;
+        }
+
+        private void RenderCanvas_LostMouseCapture(object? sender, MouseEventArgs e)
+        {
+            _isDraggingCamera = false;
+        }
+
         private void DrawWireframe(IObjModel poly, Canvas canvas)
         {
             canvas.Children.Clear();
@@ -371,48 +414,16 @@ namespace CGLab6
 
             double width = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;
             double height = canvas.ActualHeight > 0 ? canvas.ActualHeight : 400;
-            double offsetX = width / 2.0;
-            double offsetY = height / 2.0;
-
-            // Ортонормированный базис: видим три координатные оси.
-            double sqrt2 = Math.Sqrt(2.0);
-            double sqrt3 = Math.Sqrt(3.0);
-            double sqrt6 = Math.Sqrt(6.0);
-            var view = Matrix4x4.Identity();
-            view[0, 0] = 1.0 / sqrt2;
-            view[0, 1] = 0;
-            view[0, 2] = -1.0 / sqrt2;
-            view[1, 0] = -1.0 / sqrt6;
-            view[1, 1] = 2.0 / sqrt6;
-            view[1, 2] = -1.0 / sqrt6;
-            view[2, 0] = 1.0 / sqrt3;
-            view[2, 1] = 1.0 / sqrt3;
-            view[2, 2] = 1.0 / sqrt3;
-
-            Matrix4x4 projection = view;
-            if (ProjectionComboBox?.SelectedIndex == 1)
-            {
-                // Камера находится на положительной оси Z вида.
-                // Выбираем расстояние так, чтобы все вершины были перед камерой.
-                double maxDepth = 0;
-                foreach (Vertex3D vertex in poly.Vertices)
-                {
-                    double depth = (vertex.X + vertex.Y + vertex.Z) / sqrt3;
-                    maxDepth = Math.Max(maxDepth, depth);
-                }
-
-                double distance = Math.Max(600.0, maxDepth + 300.0);
-                var perspective = Matrix4x4.Identity();
-                perspective[3, 2] = -1.0 / distance;
-                projection = perspective * view;
-            }
+            bool perspective = ProjectionComboBox?.SelectedIndex == 1;
+            Matrix4x4 view = _camera.CreateViewMatrix();
+            Matrix4x4 projection = GetProjectionMatrix(width, height, view, perspective);
 
             // Проецируем каждую вершину только один раз.
             var screenPoints = new Point[poly.Vertices.Count];
             for (int i = 0; i < poly.Vertices.Count; i++)
             {
                 Vertex3D point = projection.Transform(poly.Vertices[i]);
-                screenPoints[i] = new Point(point.X + offsetX, -point.Y + offsetY);
+                screenPoints[i] = ToScreenPoint(point, width, height, perspective);
             }
 
             foreach (var face in poly.Faces)
@@ -459,41 +470,21 @@ namespace CGLab6
         {
             double width = canvas.ActualWidth > 0 ? canvas.ActualWidth : 400;
             double height = canvas.ActualHeight > 0 ? canvas.ActualHeight : 400;
-            double offsetX = width / 2.0;
-            double offsetY = height / 2.0;
-
             bool perspective = ProjectionComboBox?.SelectedIndex == 1;
-            var view = BuildViewMatrix(_viewDir, out var forward);
-
-            double distance = 0;
-            if (perspective)
-            {
-                double maxDepth = 0;
-                foreach (Vertex3D vertex in poly.Vertices)
-                {
-                    double depth = Vertex3D.Dot(vertex, forward);
-                    maxDepth = Math.Max(maxDepth, depth);
-                }
-                distance = Math.Max(600.0, maxDepth + 300.0);
-            }
-
-            Matrix4x4 projection = view;
-            if (perspective)
-            {
-                var persp = Matrix4x4.Identity();
-                persp[3, 2] = -1.0 / distance;
-                projection = persp * view;
-            }
+            Matrix4x4 view = _camera.CreateViewMatrix();
+            Matrix4x4 projection = GetProjectionMatrix(width, height, view, perspective);
 
             var screenPoints = new Point[poly.Vertices.Count];
             for (int i = 0; i < poly.Vertices.Count; i++)
             {
                 Vertex3D point = projection.Transform(poly.Vertices[i]);
-                screenPoints[i] = new Point(point.X + offsetX, -point.Y + offsetY);
+                screenPoints[i] = ToScreenPoint(point, width, height, perspective);
             }
             var outwardNormals = FaceNormalCalculator.CalculateOutwardNormals(poly);
             var cullingService = new FaceCullingService();
-            var faceVisible = cullingService.DetermineVisibility(poly, outwardNormals, _viewDir, perspective, distance);
+            var outwardView = _camera.Position.Subtract(_cameraTarget).Normalized();
+            var faceVisible = cullingService.DetermineVisibility(
+                poly, outwardNormals, _camera.Position, outwardView, perspective);
 
             _lastVisibleFaceCount = 0;
             foreach (bool v in faceVisible)
@@ -542,21 +533,44 @@ namespace CGLab6
 
         }
 
-        private Matrix4x4 BuildViewMatrix(Vertex3D viewDir, out Vertex3D forward)
+        private Matrix4x4 GetProjectionMatrix(double width, double height, Matrix4x4 view, bool perspective)
         {
-            forward = viewDir.Normalized();
-            var worldUp = new Vertex3D(0, 1, 0);
-            if (Math.Abs(Math.Abs(Vertex3D.Dot(worldUp, forward)) - 1.0) < 1e-6)
-                worldUp = new Vertex3D(0, 0, 1);
+            if (!perspective)
+            {
+                _camera.SetOrthographic();
+                return _camera.ProjectionMatrix * view;
+            }
 
-            var right = Vertex3D.Cross(worldUp, forward).Normalized();
-            var up = Vertex3D.Cross(forward, right).Normalized();
+            double radius = _currentPolyhedron == null ? 100 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+            double nearPlane = Math.Max(0.01, radius / 1000.0);
+            double farPlane = Math.Max(nearPlane + 1, radius * 20);
+            _camera.SetPerspective(45, width / Math.Max(height, 1), nearPlane, farPlane);
+            return _camera.ProjectionMatrix * view;
+        }
 
-            var view = Matrix4x4.Identity();
-            view[0, 0] = right.X; view[0, 1] = right.Y; view[0, 2] = right.Z;
-            view[1, 0] = up.X;    view[1, 1] = up.Y;    view[1, 2] = up.Z;
-            view[2, 0] = forward.X; view[2, 1] = forward.Y; view[2, 2] = forward.Z;
-            return view;
+        private static Point ToScreenPoint(Vertex3D point, double width, double height, bool perspective)
+        {
+            return perspective
+                ? new Point((point.X + 1) * width / 2, (1 - point.Y) * height / 2)
+                : new Point(point.X + width / 2, -point.Y + height / 2);
+        }
+
+        private static double GetModelRadius(IObjModel model, Vertex3D center)
+        {
+            double radius = 0;
+            foreach (Vertex3D vertex in model.Vertices)
+                radius = Math.Max(radius, vertex.Subtract(center).Length());
+            return Math.Max(radius, 1);
+        }
+
+        private void FitCameraToModel()
+        {
+            if (_currentPolyhedron == null) return;
+            _cameraTarget = _currentPolyhedron.GetCenter();
+            double radius = GetModelRadius(_currentPolyhedron, _cameraTarget);
+            var outward = new Vertex3D(1, 1, 1).Normalized();
+            _camera.SetPosition(_cameraTarget.Add(outward.Multiply(radius * 3)));
+            _camera.LookAt(_cameraTarget);
         }
 
         private void Redraw()
@@ -583,10 +597,17 @@ namespace CGLab6
         {
             try
             {
-                _viewDir = new Vertex3D(
+                var outward = new Vertex3D(
                     ParseNumber(ViewXTextBox.Text, "Vx"),
                     ParseNumber(ViewYTextBox.Text, "Vy"),
                     ParseNumber(ViewZTextBox.Text, "Vz"));
+                if (outward.Length() < 1e-12)
+                    throw new ArgumentException("Направление камеры не может быть нулевым.");
+                double modelRadius = _currentPolyhedron == null ? 1 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+                double distance = Math.Max(modelRadius * 3,
+                    _camera.Position.Subtract(_cameraTarget).Length());
+                _camera.SetPosition(_cameraTarget.Add(outward.Normalized().Multiply(distance)));
+                _camera.LookAt(_cameraTarget);
                 Redraw();
             }
             catch (ArgumentException ex)
@@ -600,21 +621,21 @@ namespace CGLab6
             ViewXTextBox.Text = "1";
             ViewYTextBox.Text = "1";
             ViewZTextBox.Text = "1";
-            _viewDir = new Vertex3D(1, 1, 1);
+            double radius = _currentPolyhedron == null ? 1 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+            _camera.SetPosition(_cameraTarget.Add(new Vertex3D(1, 1, 1).Normalized()
+                .Multiply(Math.Max(radius * 3, 1))));
+            _camera.LookAt(_cameraTarget);
             Redraw();
         }
 
-        private void CompositionTarget_Rendering(object sender, EventArgs e)
+        private void CompositionTarget_Rendering(object? sender, EventArgs e)
         {
             if (!_autoRotate || _currentPolyhedron == null) return;
             try
             {
                 double speed = ParseNumber(RotateSpeedTextBox.Text, "скорости вращения");
                 char axis = (RotateAxisComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()?[0] ?? 'Y';
-                var center = _currentPolyhedron.GetCenter();
-                var matrix = Transformations.AroundCenter(
-                    Transformations.RotationAroundAxis(axis, speed), center);
-                Transformations.Apply(_currentPolyhedron, matrix);
+                _camera.OrbitAround(_cameraTarget, axis, speed);
                 DrawModel(_currentPolyhedron, RenderCanvas);
             }
             catch

@@ -277,6 +277,12 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Canvas x:Name="RenderCanvas" Grid.Column="1" Background="Black" Margin="10" SizeChanged="RenderCanvas_SizeChanged"/>
+        <Canvas x:Name="RenderCanvas" Grid.Column="1" Background="Black" Margin="10"
+                SizeChanged="RenderCanvas_SizeChanged"
+                MouseLeftButtonDown="RenderCanvas_MouseLeftButtonDown"
+                MouseMove="RenderCanvas_MouseMove"
+                MouseLeftButtonUp="RenderCanvas_MouseLeftButtonUp"
+                LostMouseCapture="RenderCanvas_LostMouseCapture"
+                ToolTip="Зажмите левую кнопку мыши и перетащите, чтобы повернуть камеру"/>
     </Grid>
 </Window>

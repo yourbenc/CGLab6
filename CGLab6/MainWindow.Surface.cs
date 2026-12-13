@@ -29,6 +29,7 @@ namespace CGLab6
                 ShapeComboBox.SelectedIndex = -1;
                 _surfacePolyhedron = model;
                 _currentPolyhedron = model;
+                FitCameraToModel();
                 _shapeName = $"Поверхность: {SurfaceBuilder.FunctionName(functionIndex)}";
                 RefreshView();
             }
