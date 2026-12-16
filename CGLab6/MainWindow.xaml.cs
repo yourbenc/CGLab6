@@ -17,9 +17,10 @@ namespace CGLab6
         private Polyhedron? _currentPolyhedron;
         private string _shapeName = "";
 
-        private enum RenderMode { SolidCull, Wireframe }
+        private enum RenderMode { ZBuffer, SolidCull, Wireframe }
 
-        private RenderMode _renderMode = RenderMode.SolidCull;
+        private RenderMode _renderMode = RenderMode.ZBuffer;
+        private DateTime _lastOrbitFrame = DateTime.MinValue;
         private bool _autoRotate;
         private bool _isDraggingCamera;
         private Point _lastMousePosition;
@@ -212,8 +213,8 @@ namespace CGLab6
                             $"Граней: {_currentPolyhedron.Faces.Count}\n" +
                             $"Центр: {center}";
             DrawModel(_currentPolyhedron, RenderCanvas);
-            if (_renderMode == RenderMode.SolidCull)
-                InfoText.Text += $"\nВидимых граней: {_lastVisibleFaceCount} / {_currentPolyhedron.Faces.Count}";
+            UpdateFaceInfo();
+            UpdateCameraUi();
         }
 
         private static double ParseNumber(string text, string name)
@@ -368,7 +369,7 @@ namespace CGLab6
 
         private void RenderCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (_currentPolyhedron != null) DrawModel(_currentPolyhedron, RenderCanvas);
+            Redraw();
         }
 
         private void RenderCanvas_MouseLeftButtonDown(object? sender, MouseButtonEventArgs e)
@@ -460,10 +461,15 @@ namespace CGLab6
                 case RenderMode.Wireframe:
                     DrawWireframe(poly, canvas);
                     break;
+                case RenderMode.SolidCull:
+                    DrawSolid(poly, canvas, cullingEnabled: CullBackFacesCheckBox?.IsChecked != false);
+                    break;
                 default:
-                    DrawSolid(poly, canvas, cullingEnabled: true);
+                    DrawZBuffer(poly, canvas);
                     break;
             }
+            if (ShowNormalsCheckBox?.IsChecked == true)
+                DrawNormalVectors(poly, canvas);
         }
 
         private void DrawSolid(IObjModel poly, Canvas canvas, bool cullingEnabled)
@@ -537,7 +543,9 @@ namespace CGLab6
         {
             if (!perspective)
             {
-                _camera.SetOrthographic();
+                double orthoradius = _currentPolyhedron == null ? 100 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+                double pixelsPerUnit = 0.39 * Math.Min(width, height) / orthoradius;
+                _camera.SetOrthographic(pixelsPerUnit);
                 return _camera.ProjectionMatrix * view;
             }
 
@@ -571,26 +579,35 @@ namespace CGLab6
             var outward = new Vertex3D(1, 1, 1).Normalized();
             _camera.SetPosition(_cameraTarget.Add(outward.Multiply(radius * 3)));
             _camera.LookAt(_cameraTarget);
+            UpdateCameraUi();
         }
 
         private void Redraw()
         {
             if (RenderCanvas == null || _currentPolyhedron == null) return;
             DrawModel(_currentPolyhedron, RenderCanvas);
+            UpdateFaceInfo();
+            UpdateCameraUi();
         }
 
         private void RenderModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (RenderModeComboBox == null) return;
-            _renderMode = RenderModeComboBox.SelectedIndex == 1
-                ? RenderMode.Wireframe
-                : RenderMode.SolidCull;
+            _renderMode = RenderModeComboBox.SelectedIndex switch
+            {
+                1 => RenderMode.SolidCull,
+                2 => RenderMode.Wireframe,
+                _ => RenderMode.ZBuffer
+            };
             Redraw();
         }
 
         private void AutoRotateChanged(object sender, RoutedEventArgs e)
         {
             _autoRotate = AutoRotateCheckBox.IsChecked == true;
+            if (_autoRotate && AutoRotateTargetComboBox?.SelectedIndex == 1 &&
+                ProjectionComboBox?.SelectedIndex != 1)
+                ProjectionComboBox.SelectedIndex = 1;
         }
 
         private void ApplyViewVector_Click(object sender, RoutedEventArgs e)
@@ -631,12 +648,28 @@ namespace CGLab6
         private void CompositionTarget_Rendering(object? sender, EventArgs e)
         {
             if (!_autoRotate || _currentPolyhedron == null) return;
+            DateTime now = DateTime.UtcNow;
+            if ((now - _lastOrbitFrame).TotalMilliseconds < 55) return;
+            _lastOrbitFrame = now;
             try
             {
                 double speed = ParseNumber(RotateSpeedTextBox.Text, "скорости вращения");
                 char axis = (RotateAxisComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()?[0] ?? 'Y';
-                _camera.OrbitAround(_cameraTarget, axis, speed);
-                DrawModel(_currentPolyhedron, RenderCanvas);
+                if (AutoRotateTargetComboBox?.SelectedIndex == 1)
+                {
+                    // Камера перемещается, координаты объекта не изменяются.
+                    if (ProjectionComboBox.SelectedIndex != 1)
+                        ProjectionComboBox.SelectedIndex = 1;
+                    _camera.OrbitAround(_cameraTarget, axis, speed);
+                }
+                else
+                {
+                    // Сам объект вращается вокруг своего центра (матрица 4x4).
+                    Matrix4x4 matrix = Transformations.RotationAroundCenter(
+                        axis, speed, _currentPolyhedron.GetCenter());
+                    Transformations.Apply(_currentPolyhedron, matrix);
+                }
+                Redraw();
             }
             catch
             {

@@ -1,7 +1,7 @@
 ﻿<Window x:Class="CGLab6.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Лабораторная 6: многогранники и матричные преобразования"
+        Title="Компьютерная графика — Лабы 6, 7 и 8"
         Height="700" Width="1050" MinHeight="550" MinWidth="800"
         WindowState="Maximized">
     <Grid>
@@ -223,17 +223,34 @@
                 </Expander>
 
                 <Separator Margin="0,15,0,10"/>
-                <Expander Header="Лаб. 8: отсечение нелицевых граней" IsExpanded="False">
+                <Expander Header="Лаб. 8: отсечение, Z-буфер и камера" IsExpanded="True">
                     <StackPanel Margin="0,4,0,8">
                         <TextBlock Text="Режим отображения" Margin="0,6,0,4"/>
-                <ComboBox x:Name="RenderModeComboBox" SelectedIndex="0" Margin="0,0,0,8"
+                <ComboBox x:Name="RenderModeComboBox" SelectedIndex="0" Margin="0,0,0,6"
                           SelectionChanged="RenderModeComboBox_SelectionChanged">
-                    <ComboBoxItem Content="Грани + отсечение нелицевых"/>
-                    <ComboBoxItem Content="Каркас"/>
+                    <ComboBoxItem Content="Z-буфер (удаление скрытых поверхностей)"/>
+                    <ComboBoxItem Content="Отсечение нелицевых (без Z-буфера)"/>
+                    <ComboBoxItem Content="Каркас (все рёбра)"/>
                 </ComboBox>
+                <CheckBox x:Name="CullBackFacesCheckBox" Content="Отсекать нелицевые грани"
+                          IsChecked="True" Margin="0,0,0,5"
+                          Checked="VisibilityOptionChanged" Unchecked="VisibilityOptionChanged"/>
+                <CheckBox x:Name="ShowEdgesCheckBox" Content="Показывать видимые рёбра в Z-буфере"
+                          IsChecked="True" Margin="0,0,0,5"
+                          Checked="VisibilityOptionChanged" Unchecked="VisibilityOptionChanged"/>
+                <CheckBox x:Name="ShowNormalsCheckBox" Content="Показывать наружные нормали (жёлтые)"
+                          IsChecked="False" Margin="0,0,0,8"
+                          Checked="VisibilityOptionChanged" Unchecked="VisibilityOptionChanged"/>
+                <Button Content="Демо перекрытия: 2 куба + сфера" Click="DemoOverlap_Click"
+                        Margin="0,2,0,5" Padding="5"/>
+                <TextBlock Text="Сравните режимы: отсечение не всегда убирает перекрытые лицевые грани, Z-буфер — убирает." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,0,0,8"/>
 
                 <CheckBox x:Name="AutoRotateCheckBox" Content="Автоматическое вращение"
-                          Checked="AutoRotateChanged" Unchecked="AutoRotateChanged" Margin="0,0,0,6"/>
+                          Checked="AutoRotateChanged" Unchecked="AutoRotateChanged" Margin="0,0,0,5"/>
+                <ComboBox x:Name="AutoRotateTargetComboBox" SelectedIndex="0" Margin="0,0,0,6">
+                    <ComboBoxItem Content="Вращать объект (отсечение граней)"/>
+                    <ComboBoxItem Content="Вращать камеру (объект статичен)"/>
+                </ComboBox>
 
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
                     <TextBlock Text="Ось:" VerticalAlignment="Center" Margin="0,0,5,0"/>
@@ -268,6 +285,23 @@
                 </Grid>
                 <Button Content="Применить вектор обзора" Click="ApplyViewVector_Click" Margin="0,0,0,4"/>
                 <Button Content="Вид по умолчанию (1,1,1)" Click="DefaultViewVector_Click" Margin="0,0,0,8"/>
+                <Separator Margin="0,7,0,9"/>
+                <TextBlock Text="Камера: положение (X, Y, Z)" FontWeight="Bold" Margin="0,0,0,5"/>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,4,0"><TextBlock Text="X"/><TextBox x:Name="CameraXTextBox" Text="300"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,4,0"><TextBlock Text="Y"/><TextBox x:Name="CameraYTextBox" Text="300"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="CameraZTextBox" Text="300"/></StackPanel>
+                </Grid>
+                <Button Content="Применить положение камеры" Click="SetCameraPosition_Click" Margin="0,0,0,6" Padding="5"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <Button Content="Камера ↶ −15°" Click="OrbitCamera_Click" Tag="-" Padding="4" Margin="0,0,6,0"/>
+                    <Button Content="Камера ↷ +15°" Click="OrbitCamera_Click" Tag="+" Padding="4"/>
+                </StackPanel>
+                <TextBlock x:Name="CameraInfoText" FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,2,0,7"/>
+                <TextBlock Text="Для обзора перетащите изображение мышью либо включите вращение камеры. Объект не движется." TextWrapping="Wrap" FontSize="11" Foreground="Gray"/>
                     </StackPanel>
                 </Expander>
 

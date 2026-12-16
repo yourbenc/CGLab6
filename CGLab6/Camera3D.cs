@@ -55,7 +55,13 @@ namespace CGLab6
             ProjectionMatrix = projection;
         }
 
-        public void SetOrthographic() => ProjectionMatrix = Matrix4x4.Identity();
+        public void SetOrthographic(double pixelsPerUnit = 1.0)
+        {
+            var projection = Matrix4x4.Identity();
+            projection[0, 0] = pixelsPerUnit;
+            projection[1, 1] = pixelsPerUnit;
+            ProjectionMatrix = projection;
+        }
 
         public void OrbitAround(Vertex3D target, char axis, double degrees)
         {
