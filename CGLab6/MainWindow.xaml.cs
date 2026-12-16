@@ -593,6 +593,8 @@ namespace CGLab6
         private void RenderModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (RenderModeComboBox == null) return;
+            if (RenderModeComboBox.SelectedIndex > 0 && TextureEnabledCheckBox?.IsChecked == true)
+                TextureEnabledCheckBox.IsChecked = false;
             _renderMode = RenderModeComboBox.SelectedIndex switch
             {
                 1 => RenderMode.SolidCull,

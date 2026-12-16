@@ -16,8 +16,9 @@ namespace CGLab6
     {
         private readonly struct ScreenPoint
         {
-            public readonly double X, Y, Z;
-            public ScreenPoint(double x, double y, double z) { X = x; Y = y; Z = z; }
+            public readonly double X, Y, Z, U, V;
+            public ScreenPoint(double x, double y, double z, double u, double v)
+            { X = x; Y = y; Z = z; U = u; V = v; }
         }
 
         public static WriteableBitmap Render(
@@ -36,7 +37,8 @@ namespace CGLab6
             LightingSettings? lighting = null,
             ShadingMode shadingMode = ShadingMode.Flat,
             Color[]? vertexColors = null,
-            Vertex3D? lightDirection = null)
+            Vertex3D? lightDirection = null,
+            Texture? texture = null)
         {
             if (width <= 0 || height <= 0)
                 throw new ArgumentOutOfRangeException(nameof(width));
@@ -62,18 +64,23 @@ namespace CGLab6
                 if (face.VertexIndices.Count < 3) continue;
 
 
-                var attrVertices = new List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)>(face.VertexIndices.Count);
+                var attrVertices = new List<(Vertex3D Pos, Color? Color, Vertex3D? Normal, TextureCoordinate UV)>(face.VertexIndices.Count);
                 bool valid = true;
-                foreach (int index in face.VertexIndices)
+                var coordinates = texture == null ? null : face.TextureCoordinates.Count == face.VertexIndices.Count
+                    ? face.TextureCoordinates : TextureMapping.DefaultCoordinates(face.VertexIndices.Count);
+                Texture? faceTexture = coordinates != null && coordinates.Count == face.VertexIndices.Count ? texture : null;
+                for (int corner = 0; corner < face.VertexIndices.Count; corner++)
                 {
+                    int index = face.VertexIndices[corner];
                     if (index < 0 || index >= cameraPoints.Length) { valid = false; break; }
+                    TextureCoordinate uv = faceTexture != null ? coordinates![corner] : default;
                     Color? col = null;
                     Vertex3D? nrm = null;
                     if (shadingMode == ShadingMode.Gouraud && gouraudColors != null)
                         col = gouraudColors[index];
                     if (shadingMode == ShadingMode.PhongToon && vertexNormals != null)
                         nrm = vertexNormals[index];
-                    attrVertices.Add((cameraPoints[index], col, nrm));
+                    attrVertices.Add((cameraPoints[index], col, nrm, uv));
                 }
                 if (!valid) continue;
 
@@ -84,7 +91,7 @@ namespace CGLab6
                 var attrNormals = new Vertex3D?[attrVertices.Count];
                 for (int i = 0; i < attrVertices.Count; i++)
                 {
-                    projected[i] = Project(attrVertices[i].Pos, projection, perspective, width, height);
+                    projected[i] = Project(attrVertices[i].Pos, attrVertices[i].UV, projection, perspective, width, height);
                     attrColors[i] = attrVertices[i].Color;
                     attrNormals[i] = attrVertices[i].Normal;
                 }
@@ -99,7 +106,7 @@ namespace CGLab6
                         attrColors[0], attrColors[i], attrColors[i + 1],
                         attrNormals[0], attrNormals[i], attrNormals[i + 1],
                         shadingMode, lightDirection, lighting?.ObjectColor,
-                        color, perspective, width, height, depth, pixels);
+                        color, perspective, width, height, depth, pixels, faceTexture);
                 visibleOutlines?.Add(projected);
             }
 
@@ -114,10 +121,10 @@ namespace CGLab6
             return bmp;
         }
 
-        private static List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)> ClipNear(
-            List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)> source, double near)
+        private static List<(Vertex3D Pos, Color? Color, Vertex3D? Normal, TextureCoordinate UV)> ClipNear(
+            List<(Vertex3D Pos, Color? Color, Vertex3D? Normal, TextureCoordinate UV)> source, double near)
         {
-            var result = new List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)>(source.Count + 2);
+            var result = new List<(Vertex3D Pos, Color? Color, Vertex3D? Normal, TextureCoordinate UV)>(source.Count + 2);
             var previous = source[source.Count - 1];
             bool prevInside = previous.Pos.Z >= near;
             foreach (var current in source)
@@ -129,6 +136,10 @@ namespace CGLab6
                     Vertex3D pos = new Vertex3D(
                         previous.Pos.X + t * (current.Pos.X - previous.Pos.X),
                         previous.Pos.Y + t * (current.Pos.Y - previous.Pos.Y), near);
+                    // Линейная интерполяция UV при отсечении: UV = UV₀ + t · (UV₁ - UV₀).
+                    var uv = new TextureCoordinate(
+                        previous.UV.U + t * (current.UV.U - previous.UV.U),
+                        previous.UV.V + t * (current.UV.V - previous.UV.V));
 
                     Color? c = null;
                     if (previous.Color.HasValue && current.Color.HasValue)
@@ -141,7 +152,7 @@ namespace CGLab6
                             (byte)(pc.B + t * (cc.B - pc.B)));
                     }
 
-                    Vertex3D n = null;
+                    Vertex3D? n = null;
                     if (previous.Normal != null && current.Normal != null)
                     {
                         var pn = previous.Normal;
@@ -152,7 +163,7 @@ namespace CGLab6
                             pn.Z + t * (cn.Z - pn.Z));
                     }
 
-                    result.Add((pos, c, n));
+                    result.Add((pos, c, n, uv));
                 }
                 if (inside) result.Add(current);
                 previous = current;
@@ -161,17 +172,17 @@ namespace CGLab6
             return result;
         }
 
-        private static ScreenPoint Project(Vertex3D cam, Matrix4x4 projection,
+        private static ScreenPoint Project(Vertex3D cam, TextureCoordinate uv, Matrix4x4 projection,
             bool perspective, int width, int height)
         {
             if (perspective)
             {
                 Vertex3D p = projection.Transform(cam);
                 return new ScreenPoint((p.X + 1) * width / 2.0,
-                    (1 - p.Y) * height / 2.0, cam.Z);
+                    (1 - p.Y) * height / 2.0, cam.Z, uv.U, uv.V);
             }
             Vertex3D ortho = projection.Transform(cam);
-            return new ScreenPoint(ortho.X + width / 2.0, height / 2.0 - ortho.Y, cam.Z);
+            return new ScreenPoint(ortho.X + width / 2.0, height / 2.0 - ortho.Y, cam.Z, uv.U, uv.V);
         }
 
         private static byte[] FaceColor(int index, Vertex3D normal, bool facing,
@@ -203,7 +214,7 @@ namespace CGLab6
             Vertex3D? lightDirection,
             Color? objectColor,
             byte[] flatColor,
-            bool perspective, int width, int height, double[] depth, byte[] pixels)
+            bool perspective, int width, int height, double[] depth, byte[] pixels, Texture? texture)
         {
             double area = Edge(a, b, c.X, c.Y);
             if (!double.IsFinite(area) || Math.Abs(area) < 1e-10) return;
@@ -236,6 +247,23 @@ namespace CGLab6
                     if (z >= depth[offset]) continue;
                     depth[offset] = z;
 
+                    int pixel = offset * 4;
+                    if (texture != null)
+                    {
+                        // Перспективная интерполяция UV: q = (Σ λᵢqᵢ / zᵢ) / (Σ λᵢ / zᵢ). Для ортографии q = Σ λᵢqᵢ.
+                        double u = perspective
+                            ? (wa * a.U * invZa + wb * b.U * invZb + wc * c.U * invZc) * z
+                            : wa * a.U + wb * b.U + wc * c.U;
+                        double v = perspective
+                            ? (wa * a.V * invZa + wb * b.V * invZb + wc * c.V * invZc) * z
+                            : wa * a.V + wb * b.V + wc * c.V;
+                        Color sample = texture.Sample(u, v);
+                        pixels[pixel] = sample.B;
+                        pixels[pixel + 1] = sample.G;
+                        pixels[pixel + 2] = sample.R;
+                        continue;
+                    }
+
                     byte[] pixelColor;
                     if (shadingMode == ShadingMode.Gouraud &&
                         colorA.HasValue && colorB.HasValue && colorC.HasValue)
@@ -265,7 +293,6 @@ namespace CGLab6
                         pixelColor = flatColor;
                     }
 
-                    int pixel = offset * 4;
                     pixels[pixel] = pixelColor[0];
                     pixels[pixel + 1] = pixelColor[1];
                     pixels[pixel + 2] = pixelColor[2];

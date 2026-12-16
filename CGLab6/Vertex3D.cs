@@ -12,8 +12,6 @@ namespace CGLab6
         public double NX { get; set; } = 0.0;
         public double NY { get; set; } = 0.0;
         public double NZ { get; set; } = 0.0;
-        public double U { get; set; } = 0.0;
-        public double V { get; set; } = 0.0;
 
         public Vertex3D() { }
 
@@ -31,9 +29,7 @@ namespace CGLab6
             W = W,
             NX = NX,
             NY = NY,
-            NZ = NZ,
-            U = U,
-            V = V
+            NZ = NZ
         };
 
         public override string ToString() => $"({X:F2}, {Y:F2}, {Z:F2})";

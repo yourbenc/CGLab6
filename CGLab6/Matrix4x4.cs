@@ -45,8 +45,7 @@ namespace CGLab6
 
             return new Vertex3D(result[0] / result[3], result[1] / result[3], result[2] / result[3])
             {
-                NX = vertex.NX, NY = vertex.NY, NZ = vertex.NZ,
-                U = vertex.U, V = vertex.V
+                NX = vertex.NX, NY = vertex.NY, NZ = vertex.NZ
             };
         }
     }

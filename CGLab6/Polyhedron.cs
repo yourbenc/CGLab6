@@ -64,6 +64,7 @@ namespace CGLab6
             p.Faces.Add(new Polygon(1, 2, 3));
 
             p.ModelName = "Тетраэдр";
+            TextureMapping.AssignFaceCoordinates(p);
             p.CaptureOriginalState();
 
             return p;
@@ -90,6 +91,7 @@ namespace CGLab6
             p.Faces.Add(new Polygon(4, 0, 3, 7));
 
             p.ModelName = "Гексаэдр";
+            TextureMapping.AssignFaceCoordinates(p);
             p.CaptureOriginalState();
 
             return p;
@@ -117,6 +119,7 @@ namespace CGLab6
             p.Faces.Add(new Polygon(1, 4, 3));
 
             p.ModelName = "Октаэдр";
+            TextureMapping.AssignFaceCoordinates(p);
             p.CaptureOriginalState();
 
             return p;

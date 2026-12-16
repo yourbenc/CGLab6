@@ -305,7 +305,7 @@
                     </StackPanel>
                 </Expander>
 
-                <Expander Header="Лаб. 9: освещение" IsExpanded="True" Margin="0,10,0,0">
+                <Expander Header="Лабораторная 9: освещение" IsExpanded="True" Margin="0,10,0,0">
                     <StackPanel Margin="0,6,0,0">
                         <TextBlock Text="Положение точечного источника света (X, Y, Z)" TextWrapping="Wrap"/>
                         <UniformGrid Columns="3" Margin="0,5,0,5">
@@ -324,6 +324,15 @@
                             <ComboBoxItem Content="Тоновый (Phong-Toon)"/>
                         </ComboBox>
                         <TextBlock Text="Нормали вершин пересчитываются после преобразований. Предварительное освещение без интерполяции." TextWrapping="Wrap" Foreground="Gray" FontSize="11" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Текстурирование" IsExpanded="True" Margin="0,10,0,0">
+                    <StackPanel Margin="0,6,0,0">
+                        <CheckBox x:Name="TextureEnabledCheckBox" Content="Показывать текстуру (с отсечением граней)"
+                                  Checked="TextureEnabledChanged" Unchecked="TextureEnabledChanged"/>
+                        <Button Content="Загрузить текстуру" Click="LoadTexture_Click" Padding="5" Margin="0,6,0,0"/>
+                        <TextBlock Text="При показе текстуры освещение не применяется." TextWrapping="Wrap" Foreground="Gray" FontSize="11" Margin="0,5,0,0"/>
                     </StackPanel>
                 </Expander>
 
