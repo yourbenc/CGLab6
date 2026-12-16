@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -61,6 +62,15 @@ namespace CGLab6
                 MessageBox.Show(ex.Message, "Параметры камеры",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+
+        // Enter в полях координат камеры применяет введённые значения
+        // (по умолчанию WPF не вызывает клик кнопки по Enter в TextBox).
+        private void CameraTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            SetCameraPosition_Click(sender, new RoutedEventArgs());
         }
 
         private void UpdateFaceInfo()

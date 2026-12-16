@@ -291,9 +291,9 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,4,0"><TextBlock Text="X"/><TextBox x:Name="CameraXTextBox" Text="300"/></StackPanel>
-                    <StackPanel Grid.Column="1" Margin="0,0,4,0"><TextBlock Text="Y"/><TextBox x:Name="CameraYTextBox" Text="300"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="CameraZTextBox" Text="300"/></StackPanel>
+                    <StackPanel Grid.Column="0" Margin="0,0,4,0"><TextBlock Text="X"/><TextBox x:Name="CameraXTextBox" Text="300" PreviewKeyDown="CameraTextBox_KeyDown"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,4,0"><TextBlock Text="Y"/><TextBox x:Name="CameraYTextBox" Text="300" PreviewKeyDown="CameraTextBox_KeyDown"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="Z"/><TextBox x:Name="CameraZTextBox" Text="300" PreviewKeyDown="CameraTextBox_KeyDown"/></StackPanel>
                 </Grid>
                 <Button Content="Применить положение камеры" Click="SetCameraPosition_Click" Margin="0,0,0,6" Padding="5"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
