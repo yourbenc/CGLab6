@@ -4,17 +4,24 @@ using System.Windows.Media;
 
 namespace CGLab6
 {
+    public enum ShadingMode
+    {
+        Flat,
+        Gouraud,
+        PhongToon
+    }
+
     public sealed class LightingSettings
     {
         public Vertex3D Position { get; }
         public Color ObjectColor { get; }
-        public LightingSettings(Vertex3D position, Color color)
-        { Position = position; ObjectColor = color; }
+        public ShadingMode Mode { get; }
+        public LightingSettings(Vertex3D position, Color color, ShadingMode mode = ShadingMode.Flat)
+        { Position = position; ObjectColor = color; Mode = mode; }
     }
 
     public static class LightingService
     {
-        // Recompute in world coordinates after every geometry transformation.
         public static Vertex3D[] CalculateVertexNormals(IObjModel model,
             IReadOnlyList<Vertex3D> faceNormals)
         {
@@ -56,6 +63,38 @@ namespace CGLab6
             double factor = sum / Math.Max(1, face.VertexIndices.Count);
             Color c = settings.ObjectColor;
             return new[] { (byte)(c.B * factor), (byte)(c.G * factor), (byte)(c.R * factor) };
+        }
+
+        public static Color[] CalculateVertexColors(IObjModel model, Vertex3D[] vertexNormals,
+            LightingSettings settings)
+        {
+            var colors = new Color[model.Vertices.Count];
+            for (int i = 0; i < model.Vertices.Count; i++)
+            {
+                var v = model.Vertices[i];
+                var n = vertexNormals[i];
+                if (n.Length() < 1e-12) n = new Vertex3D(0, 0, 1);
+                double factor = Lambert(v, n, settings.Position);
+                Color c = settings.ObjectColor;
+                colors[i] = Color.FromRgb(
+                    (byte)Math.Clamp(c.R * factor, 0, 255),
+                    (byte)Math.Clamp(c.G * factor, 0, 255),
+                    (byte)Math.Clamp(c.B * factor, 0, 255));
+            }
+            return colors;
+        }
+
+        public static Color CalculateToonColor(Vertex3D normal, Vertex3D lightDirection,
+            Color objectColor)
+        {
+            double dot = Math.Clamp(Vertex3D.Dot(normal, lightDirection), 0, 1);
+            double level = dot > 0.80 ? 1.00 :
+                           dot > 0.55 ? 0.65 :
+                           dot > 0.25 ? 0.35 : 0.15;
+            return Color.FromRgb(
+                (byte)Math.Clamp(objectColor.R * level, 0, 255),
+                (byte)Math.Clamp(objectColor.G * level, 0, 255),
+                (byte)Math.Clamp(objectColor.B * level, 0, 255));
         }
     }
 }

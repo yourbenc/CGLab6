@@ -23,7 +23,14 @@ namespace CGLab6
                         System.Globalization.CultureInfo.InvariantCulture, out uint rgb))
                     throw new ArgumentException("Введите цвет в формате #RRGGBB, например #E6A050.");
                 var color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-                _lightingSettings = new LightingSettings(p, color);
+
+                var mode = ShadingModeComboBox?.SelectedIndex switch
+                {
+                    1 => ShadingMode.Gouraud,
+                    2 => ShadingMode.PhongToon,
+                    _ => ShadingMode.Flat
+                };
+                _lightingSettings = new LightingSettings(p, color, mode);
                 CullBackFacesCheckBox.IsChecked = true;
                 RenderModeComboBox.SelectedIndex = 0;
                 Redraw();

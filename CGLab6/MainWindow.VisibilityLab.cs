@@ -128,10 +128,20 @@ namespace CGLab6
             double radius = GetModelRadius(model, _cameraTarget);
             double near = perspective ? Math.Max(0.01, radius / 1000.0) : 0.01;
             var colors = ReferenceEquals(model, _overlapDemoModel) ? _overlapFaceGroups : null;
+
+            ShadingMode shadingMode = _lightingSettings?.Mode ?? ShadingMode.Flat;
+            Vertex3D? lightDirection = null;
+            if (shadingMode == ShadingMode.PhongToon && _lightingSettings != null)
+            {
+                var center = model.GetCenter();
+                lightDirection = _lightingSettings.Position.Subtract(center).Normalized();
+            }
+
             var bitmap = ZBufferRenderer.Render(model, view, _camera.ProjectionMatrix,
                 perspective, width, height, near, normals, facing,
                 CullBackFacesCheckBox?.IsChecked != false,
-                ShowEdgesCheckBox?.IsChecked == true, colors, _lightingSettings);
+                ShowEdgesCheckBox?.IsChecked == true, colors, _lightingSettings,
+                shadingMode, null, lightDirection);
             canvas.Children.Add(new Image
             {
                 Source = bitmap,

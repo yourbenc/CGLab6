@@ -32,7 +32,11 @@ namespace CGLab6
             IReadOnlyList<bool> facing,
             bool cullBackFaces,
             bool drawEdges,
-            IReadOnlyList<int>? faceGroups = null, LightingSettings? lighting = null)
+            IReadOnlyList<int>? faceGroups = null,
+            LightingSettings? lighting = null,
+            ShadingMode shadingMode = ShadingMode.Flat,
+            Color[]? vertexColors = null,
+            Vertex3D? lightDirection = null)
         {
             if (width <= 0 || height <= 0)
                 throw new ArgumentOutOfRangeException(nameof(width));
@@ -47,36 +51,54 @@ namespace CGLab6
                 cameraPoints[i] = view.Transform(model.Vertices[i]);
 
             var vertexNormals = lighting != null ? LightingService.CalculateVertexNormals(model, normals) : null;
+            Color[]? gouraudColors = null;
+            if (shadingMode == ShadingMode.Gouraud && vertexNormals != null && lighting != null)
+                gouraudColors = LightingService.CalculateVertexColors(model, vertexNormals, lighting);
             var visibleOutlines = drawEdges ? new List<ScreenPoint[]>() : null;
             for (int faceIndex = 0; faceIndex < model.Faces.Count; faceIndex++)
             {
                 if (cullBackFaces && !facing[faceIndex]) continue;
                 Polygon face = model.Faces[faceIndex];
                 if (face.VertexIndices.Count < 3) continue;
-                var vertices = new List<Vertex3D>(face.VertexIndices.Count);
+
+
+                var attrVertices = new List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)>(face.VertexIndices.Count);
                 bool valid = true;
                 foreach (int index in face.VertexIndices)
                 {
                     if (index < 0 || index >= cameraPoints.Length) { valid = false; break; }
-                    vertices.Add(cameraPoints[index]);
+                    Color? col = null;
+                    Vertex3D? nrm = null;
+                    if (shadingMode == ShadingMode.Gouraud && gouraudColors != null)
+                        col = gouraudColors[index];
+                    if (shadingMode == ShadingMode.PhongToon && vertexNormals != null)
+                        nrm = vertexNormals[index];
+                    attrVertices.Add((cameraPoints[index], col, nrm));
                 }
                 if (!valid) continue;
 
-                // Нельзя умножать перспективную матрицу на точку за камерой:
-                // сначала обрезаем полигон плоскостью Z=nearPlane в пространстве камеры.
-                vertices = ClipNear(vertices, nearPlane);
-                if (vertices.Count < 3) continue;
-                var projected = new ScreenPoint[vertices.Count];
-                for (int i = 0; i < vertices.Count; i++)
-                    projected[i] = Project(vertices[i], projection, perspective, width, height);
+                attrVertices = ClipNear(attrVertices, nearPlane);
+                if (attrVertices.Count < 3) continue;
+                var projected = new ScreenPoint[attrVertices.Count];
+                var attrColors = new Color?[attrVertices.Count];
+                var attrNormals = new Vertex3D?[attrVertices.Count];
+                for (int i = 0; i < attrVertices.Count; i++)
+                {
+                    projected[i] = Project(attrVertices[i].Pos, projection, perspective, width, height);
+                    attrColors[i] = attrVertices[i].Color;
+                    attrNormals[i] = attrVertices[i].Normal;
+                }
 
                 byte[] color = lighting != null && vertexNormals != null
                     ? LightingService.PreviewFaceColor(model, face, vertexNormals, lighting)
                     : FaceColor(faceIndex, normals[faceIndex], facing[faceIndex], faceGroups);
-                // Fan triangulation: корректна для выпуклых плоских граней
-                // (кубы, сферы из сетки, фигуры вращения, сетки функций).
+
+
                 for (int i = 1; i + 1 < projected.Length; i++)
                     RasterTriangle(projected[0], projected[i], projected[i + 1],
+                        attrColors[0], attrColors[i], attrColors[i + 1],
+                        attrNormals[0], attrNormals[i], attrNormals[i + 1],
+                        shadingMode, lightDirection, lighting?.ObjectColor,
                         color, perspective, width, height, depth, pixels);
                 visibleOutlines?.Add(projected);
             }
@@ -92,20 +114,45 @@ namespace CGLab6
             return bmp;
         }
 
-        private static List<Vertex3D> ClipNear(List<Vertex3D> source, double near)
+        private static List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)> ClipNear(
+            List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)> source, double near)
         {
-            var result = new List<Vertex3D>(source.Count + 2);
-            Vertex3D previous = source[source.Count - 1];
-            bool prevInside = previous.Z >= near;
-            foreach (Vertex3D current in source)
+            var result = new List<(Vertex3D Pos, Color? Color, Vertex3D? Normal)>(source.Count + 2);
+            var previous = source[source.Count - 1];
+            bool prevInside = previous.Pos.Z >= near;
+            foreach (var current in source)
             {
-                bool inside = current.Z >= near;
+                bool inside = current.Pos.Z >= near;
                 if (inside != prevInside)
                 {
-                    double t = (near - previous.Z) / (current.Z - previous.Z);
-                    result.Add(new Vertex3D(
-                        previous.X + t * (current.X - previous.X),
-                        previous.Y + t * (current.Y - previous.Y), near));
+                    double t = (near - previous.Pos.Z) / (current.Pos.Z - previous.Pos.Z);
+                    Vertex3D pos = new Vertex3D(
+                        previous.Pos.X + t * (current.Pos.X - previous.Pos.X),
+                        previous.Pos.Y + t * (current.Pos.Y - previous.Pos.Y), near);
+
+                    Color? c = null;
+                    if (previous.Color.HasValue && current.Color.HasValue)
+                    {
+                        var pc = previous.Color.Value;
+                        var cc = current.Color.Value;
+                        c = Color.FromRgb(
+                            (byte)(pc.R + t * (cc.R - pc.R)),
+                            (byte)(pc.G + t * (cc.G - pc.G)),
+                            (byte)(pc.B + t * (cc.B - pc.B)));
+                    }
+
+                    Vertex3D n = null;
+                    if (previous.Normal != null && current.Normal != null)
+                    {
+                        var pn = previous.Normal;
+                        var cn = current.Normal;
+                        n = new Vertex3D(
+                            pn.X + t * (cn.X - pn.X),
+                            pn.Y + t * (cn.Y - pn.Y),
+                            pn.Z + t * (cn.Z - pn.Z));
+                    }
+
+                    result.Add((pos, c, n));
                 }
                 if (inside) result.Add(current);
                 previous = current;
@@ -150,7 +197,13 @@ namespace CGLab6
             (x - a.X) * (b.Y - a.Y) - (y - a.Y) * (b.X - a.X);
 
         private static void RasterTriangle(ScreenPoint a, ScreenPoint b, ScreenPoint c,
-            byte[] color, bool perspective, int width, int height, double[] depth, byte[] pixels)
+            Color? colorA, Color? colorB, Color? colorC,
+            Vertex3D? normalA, Vertex3D? normalB, Vertex3D? normalC,
+            ShadingMode shadingMode,
+            Vertex3D? lightDirection,
+            Color? objectColor,
+            byte[] flatColor,
+            bool perspective, int width, int height, double[] depth, byte[] pixels)
         {
             double area = Edge(a, b, c.X, c.Y);
             if (!double.IsFinite(area) || Math.Abs(area) < 1e-10) return;
@@ -182,10 +235,40 @@ namespace CGLab6
                     int offset = y * width + x;
                     if (z >= depth[offset]) continue;
                     depth[offset] = z;
+
+                    byte[] pixelColor;
+                    if (shadingMode == ShadingMode.Gouraud &&
+                        colorA.HasValue && colorB.HasValue && colorC.HasValue)
+                    {
+                        //Гуро:
+                        byte r = (byte)Math.Clamp(
+                            wa * colorA.Value.R + wb * colorB.Value.R + wc * colorC.Value.R, 0, 255);
+                        byte g = (byte)Math.Clamp(
+                            wa * colorA.Value.G + wb * colorB.Value.G + wc * colorC.Value.G, 0, 255);
+                        byte blue = (byte)Math.Clamp(
+                            wa * colorA.Value.B + wb * colorB.Value.B + wc * colorC.Value.B, 0, 255);
+                        pixelColor = new[] { blue, g, r };
+                    }
+                    else if (shadingMode == ShadingMode.PhongToon &&
+                             normalA != null && normalB != null && normalC != null &&
+                             lightDirection != null && objectColor.HasValue)
+                    {
+                        // Фонг
+                        var interpN = normalA.Multiply(wa)
+                            .Add(normalB.Multiply(wb))
+                            .Add(normalC.Multiply(wc)).Normalized();
+                        var tc = LightingService.CalculateToonColor(interpN, lightDirection, objectColor.Value);
+                        pixelColor = new[] { tc.B, tc.G, tc.R };
+                    }
+                    else
+                    {
+                        pixelColor = flatColor;
+                    }
+
                     int pixel = offset * 4;
-                    pixels[pixel] = color[0];
-                    pixels[pixel + 1] = color[1];
-                    pixels[pixel + 2] = color[2];
+                    pixels[pixel] = pixelColor[0];
+                    pixels[pixel + 1] = pixelColor[1];
+                    pixels[pixel + 2] = pixelColor[2];
                 }
         }
 
