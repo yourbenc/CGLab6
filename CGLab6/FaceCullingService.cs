@@ -13,6 +13,7 @@ namespace CGLab6
             bool perspective)
         {
             var visible = new bool[model.Faces.Count];
+            // Нормализация направления обзора: V = v / |v|.
             var outwardView = viewDirection.Normalized();
 
             for (int fi = 0; fi < model.Faces.Count; fi++)
@@ -41,6 +42,7 @@ namespace CGLab6
                 }
                 else
                 {
+                    // Видимость в ортографической проекции: visible = (N · V > 0).
                     vis = Vertex3D.Dot(normal, outwardView) > 0;
                 }
                 visible[fi] = vis;

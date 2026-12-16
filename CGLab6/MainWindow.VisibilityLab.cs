@@ -137,19 +137,27 @@ namespace CGLab6
                 lightDirection = _lightingSettings.Position.Subtract(center).Normalized();
             }
 
+            var image = canvas.Children.Count > 0 ? canvas.Children[0] as Image : null;
             var bitmap = ZBufferRenderer.Render(model, view, _camera.ProjectionMatrix,
                 perspective, width, height, near, normals, facing,
                 TextureEnabledCheckBox?.IsChecked == true || CullBackFacesCheckBox?.IsChecked != false,
                 ShowEdgesCheckBox?.IsChecked == true, colors, _lightingSettings,
-                shadingMode, null, lightDirection, TextureEnabledCheckBox?.IsChecked == true ? _texture : null);
-            canvas.Children.Add(new Image
+                shadingMode, null, lightDirection, TextureEnabledCheckBox?.IsChecked == true ? _texture : null,
+                image?.Source as System.Windows.Media.Imaging.WriteableBitmap);
+            if (image == null)
             {
-                Source = bitmap,
-                Width = displayedWidth,
-                Height = displayedHeight,
-                Stretch = Stretch.Fill,
-                SnapsToDevicePixels = true
-            });
+                canvas.Children.Clear();
+                image = new Image { Stretch = Stretch.Fill, SnapsToDevicePixels = true };
+                canvas.Children.Add(image);
+            }
+            else
+            {
+                // Убираем старые наложения нормалей после готовности кадра.
+                while (canvas.Children.Count > 1) canvas.Children.RemoveAt(canvas.Children.Count - 1);
+            }
+            if (!ReferenceEquals(image.Source, bitmap)) image.Source = bitmap;
+            image.Width = displayedWidth;
+            image.Height = displayedHeight;
         }
 
         private void DrawNormalVectors(IObjModel model, Canvas canvas)

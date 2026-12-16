@@ -385,10 +385,12 @@ namespace CGLab6
             if (!_isDraggingCamera || e.LeftButton != MouseButtonState.Pressed) return;
 
             Point position = e.GetPosition(RenderCanvas);
+            // Смещение указателя: Δx = x - x₀, Δy = y - y₀.
             double deltaX = position.X - _lastMousePosition.X;
             double deltaY = position.Y - _lastMousePosition.Y;
             _lastMousePosition = position;
 
+            // Углы поворота камеры: φY = 0.5 · Δx, φR = -0.5 · Δy.
             _camera.OrbitAround(_cameraTarget, 'Y', deltaX * 0.5);
             _camera.OrbitAround(_cameraTarget, _camera.GetRightDirection(), -deltaY * 0.5);
             Redraw();
@@ -453,8 +455,11 @@ namespace CGLab6
         }
         private void DrawModel(IObjModel poly, Canvas canvas)
         {
-            canvas.Children.Clear();
-            if (poly == null || poly.Vertices.Count == 0) return;
+            if (poly == null || poly.Vertices.Count == 0)
+            {
+                canvas.Children.Clear();
+                return;
+            }
 
             switch (_renderMode)
             {
@@ -462,6 +467,7 @@ namespace CGLab6
                     DrawWireframe(poly, canvas);
                     break;
                 case RenderMode.SolidCull:
+                    canvas.Children.Clear();
                     DrawSolid(poly, canvas, cullingEnabled: CullBackFacesCheckBox?.IsChecked != false);
                     break;
                 default:
@@ -488,6 +494,7 @@ namespace CGLab6
             }
             var outwardNormals = FaceNormalCalculator.CalculateOutwardNormals(poly);
             var cullingService = new FaceCullingService();
+            // Направление к камере: V = normalize(C - T).
             var outwardView = _camera.Position.Subtract(_cameraTarget).Normalized();
             var faceVisible = cullingService.DetermineVisibility(
                 poly, outwardNormals, _camera.Position, outwardView, perspective);
@@ -546,18 +553,22 @@ namespace CGLab6
                 double orthoRadius = _currentPolyhedron == null ? 100 : GetModelRadius(_currentPolyhedron, _cameraTarget);
                 double pixelsPerUnit = 0.39 * Math.Min(width, height) / orthoRadius;
                 _camera.SetOrthographic(pixelsPerUnit);
+                // Композиция проекции и вида: M = P · V.
                 return _camera.ProjectionMatrix * view;
             }
 
             double radius = _currentPolyhedron == null ? 100 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+            // Плоскости отсечения: N = max(0.01, R / 1000), F = max(N + 1, 20R).
             double nearPlane = Math.Max(0.01, radius / 1000.0);
             double farPlane = Math.Max(nearPlane + 1, radius * 20);
+            // Соотношение сторон: a = W / max(H, 1).
             _camera.SetPerspective(45, width / Math.Max(height, 1), nearPlane, farPlane);
             return _camera.ProjectionMatrix * view;
         }
 
         private static Point ToScreenPoint(Vertex3D point, double width, double height, bool perspective)
         {
+            // Экранные координаты: x = (xₙ + 1)W / 2, y = (1 - yₙ)H / 2. Для ортографии x = xₒ + W / 2, y = H / 2 - yₒ.
             return perspective
                 ? new Point((point.X + 1) * width / 2, (1 - point.Y) * height / 2)
                 : new Point(point.X + width / 2, -point.Y + height / 2);
@@ -567,6 +578,7 @@ namespace CGLab6
         {
             double radius = 0;
             foreach (Vertex3D vertex in model.Vertices)
+                // Радиус модели: R = max(1, maxᵢ |Pᵢ - C|).
                 radius = Math.Max(radius, vertex.Subtract(center).Length());
             return Math.Max(radius, 1);
         }
@@ -577,6 +589,7 @@ namespace CGLab6
             _cameraTarget = _currentPolyhedron.GetCenter();
             double radius = GetModelRadius(_currentPolyhedron, _cameraTarget);
             var outward = new Vertex3D(1, 1, 1).Normalized();
+            // Начальное положение камеры: C = T + 3R · normalize(1, 1, 1).
             _camera.SetPosition(_cameraTarget.Add(outward.Multiply(radius * 3)));
             _camera.LookAt(_cameraTarget);
             UpdateCameraUi();
@@ -623,8 +636,10 @@ namespace CGLab6
                 if (outward.Length() < 1e-12)
                     throw new ArgumentException("Направление камеры не может быть нулевым.");
                 double modelRadius = _currentPolyhedron == null ? 1 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+                // Расстояние камеры: d = max(3R, |C - T|).
                 double distance = Math.Max(modelRadius * 3,
                     _camera.Position.Subtract(_cameraTarget).Length());
+                // Положение камеры по вектору обзора: C′ = T + d · normalize(V).
                 _camera.SetPosition(_cameraTarget.Add(outward.Normalized().Multiply(distance)));
                 _camera.LookAt(_cameraTarget);
                 Redraw();
@@ -641,6 +656,7 @@ namespace CGLab6
             ViewYTextBox.Text = "1";
             ViewZTextBox.Text = "1";
             double radius = _currentPolyhedron == null ? 1 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+            // Положение камеры по умолчанию: C = T + max(3R, 1) · normalize(1, 1, 1).
             _camera.SetPosition(_cameraTarget.Add(new Vertex3D(1, 1, 1).Normalized()
                 .Multiply(Math.Max(radius * 3, 1))));
             _camera.LookAt(_cameraTarget);

@@ -38,7 +38,8 @@ namespace CGLab6
             ShadingMode shadingMode = ShadingMode.Flat,
             Color[]? vertexColors = null,
             Vertex3D? lightDirection = null,
-            Texture? texture = null)
+            Texture? texture = null,
+            WriteableBitmap? targetBitmap = null)
         {
             if (width <= 0 || height <= 0)
                 throw new ArgumentOutOfRangeException(nameof(width));
@@ -56,7 +57,6 @@ namespace CGLab6
             Color[]? gouraudColors = null;
             if (shadingMode == ShadingMode.Gouraud && vertexNormals != null && lighting != null)
                 gouraudColors = LightingService.CalculateVertexColors(model, vertexNormals, lighting);
-            var visibleOutlines = drawEdges ? new List<ScreenPoint[]>() : null;
             for (int faceIndex = 0; faceIndex < model.Faces.Count; faceIndex++)
             {
                 if (cullBackFaces && !facing[faceIndex]) continue;
@@ -106,17 +106,14 @@ namespace CGLab6
                         attrColors[0], attrColors[i], attrColors[i + 1],
                         attrNormals[0], attrNormals[i], attrNormals[i + 1],
                         shadingMode, lightDirection, lighting?.ObjectColor,
-                        color, perspective, width, height, depth, pixels, faceTexture);
-                visibleOutlines?.Add(projected);
+                        color, perspective, width, height, depth, pixels, faceTexture,
+                        drawEdges, i == 1, i + 1 == projected.Length - 1);
             }
 
-            if (visibleOutlines != null)
-                foreach (var outline in visibleOutlines)
-                    for (int i = 0; i < outline.Length; i++)
-                        DrawEdge(outline[i], outline[(i + 1) % outline.Length],
-                            perspective, width, height, depth, pixels);
-
-            var bmp = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
+            var bmp = targetBitmap != null && !targetBitmap.IsFrozen && targetBitmap.CheckAccess()
+                && targetBitmap.PixelWidth == width && targetBitmap.PixelHeight == height
+                && targetBitmap.Format == PixelFormats.Bgra32
+                ? targetBitmap : new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
             bmp.WritePixels(new Int32Rect(0, 0, width, height), pixels, width * 4, 0);
             return bmp;
         }
@@ -214,7 +211,8 @@ namespace CGLab6
             Vertex3D? lightDirection,
             Color? objectColor,
             byte[] flatColor,
-            bool perspective, int width, int height, double[] depth, byte[] pixels, Texture? texture)
+            bool perspective, int width, int height, double[] depth, byte[] pixels, Texture? texture,
+            bool drawEdges, bool edgeAB, bool edgeCA)
         {
             double area = Edge(a, b, c.X, c.Y);
             if (!double.IsFinite(area) || Math.Abs(area) < 1e-10) return;
@@ -230,6 +228,10 @@ namespace CGLab6
             if (right < left || bottom < top) return;
             double invArea = 1.0 / area;
             double invZa = 1 / a.Z, invZb = 1 / b.Z, invZc = 1 / c.Z;
+            // Высоты позволяют измерить расстояние до границ в экранных пикселях.
+            double heightA = drawEdges ? Math.Abs(area) / ScreenDistance(b, c) : 0;
+            double heightB = drawEdges && edgeCA ? Math.Abs(area) / ScreenDistance(c, a) : 0;
+            double heightC = drawEdges && edgeAB ? Math.Abs(area) / ScreenDistance(a, b) : 0;
 
             for (int y = top; y <= bottom; y++)
                 for (int x = left; x <= right; x++)
@@ -248,6 +250,15 @@ namespace CGLab6
                     depth[offset] = z;
 
                     int pixel = offset * 4;
+                    double edgeOpacity = 0;
+                    if (drawEdges)
+                    {
+                        // BC — граница полигона, остальные стороны могут быть диагоналями веера.
+                        double distance = wa * heightA;
+                        if (edgeCA) distance = Math.Min(distance, wb * heightB);
+                        if (edgeAB) distance = Math.Min(distance, wc * heightC);
+                        edgeOpacity = Math.Clamp(1.25 - distance, 0, 1);
+                    }
                     if (texture != null)
                     {
                         // Перспективная интерполяция UV: q = (Σ λᵢqᵢ / zᵢ) / (Σ λᵢ / zᵢ). Для ортографии q = Σ λᵢqᵢ.
@@ -258,9 +269,7 @@ namespace CGLab6
                             ? (wa * a.V * invZa + wb * b.V * invZb + wc * c.V * invZc) * z
                             : wa * a.V + wb * b.V + wc * c.V;
                         Color sample = texture.Sample(u, v);
-                        pixels[pixel] = sample.B;
-                        pixels[pixel + 1] = sample.G;
-                        pixels[pixel + 2] = sample.R;
+                        WritePixel(pixels, pixel, sample.B, sample.G, sample.R, edgeOpacity);
                         continue;
                     }
 
@@ -293,37 +302,21 @@ namespace CGLab6
                         pixelColor = flatColor;
                     }
 
-                    pixels[pixel] = pixelColor[0];
-                    pixels[pixel + 1] = pixelColor[1];
-                    pixels[pixel + 2] = pixelColor[2];
+                    WritePixel(pixels, pixel, pixelColor[0], pixelColor[1], pixelColor[2], edgeOpacity);
                 }
         }
 
-        private static void DrawEdge(ScreenPoint a, ScreenPoint b, bool perspective,
-            int width, int height, double[] depth, byte[] pixels)
+        private static double ScreenDistance(ScreenPoint a, ScreenPoint b)
         {
-            if (!double.IsFinite(a.X) || !double.IsFinite(a.Y) ||
-                !double.IsFinite(b.X) || !double.IsFinite(b.Y)) return;
             double dx = b.X - a.X, dy = b.Y - a.Y;
-            int steps = (int)Math.Ceiling(Math.Max(Math.Abs(dx), Math.Abs(dy)));
-            if (steps < 1) return;
-            // Avoid excessive work for lines far outside the viewport.
-            if (steps > 4 * Math.Max(width, height)) return;
-            double invA = 1 / a.Z, invB = 1 / b.Z;
-            for (int i = 0; i <= steps; i++)
-            {
-                double t = (double)i / steps;
-                int x = (int)Math.Round(a.X + t * dx);
-                int y = (int)Math.Round(a.Y + t * dy);
-                if (x < 0 || x >= width || y < 0 || y >= height) continue;
-                double z = perspective ? 1 / ((1 - t) * invA + t * invB)
-                    : (1 - t) * a.Z + t * b.Z;
-                int offset = y * width + x;
-                double tolerance = Math.Max(0.9, depth[offset] * 0.005);
-                if (z > depth[offset] + tolerance) continue;
-                int k = offset * 4;
-                pixels[k] = 26; pixels[k + 1] = 31; pixels[k + 2] = 39;
-            }
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private static void WritePixel(byte[] pixels, int offset, byte blue, byte green, byte red, double edgeOpacity)
+        {
+            pixels[offset] = (byte)(blue + (26 - blue) * edgeOpacity);
+            pixels[offset + 1] = (byte)(green + (31 - green) * edgeOpacity);
+            pixels[offset + 2] = (byte)(red + (39 - red) * edgeOpacity);
         }
     }
 }

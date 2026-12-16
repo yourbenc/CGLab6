@@ -18,8 +18,10 @@ namespace CGLab6
         public Matrix4x4 CreateViewMatrix()
         {
             var right = GetRightDirection();
+            // Вертикальный вектор камеры: U = normalize(R × D).
             var up = Vertex3D.Cross(right, Direction).Normalized();
 
+            // Матрица вида: V = [R, -R·C; U, -U·C; D, -D·C; 0, 1].
             var view = Matrix4x4.Identity();
             view[0, 0] = right.X;
             view[0, 1] = right.Y;
@@ -45,8 +47,10 @@ namespace CGLab6
                 aspectRatio <= 0 || nearPlane <= 0 || farPlane <= nearPlane)
                 throw new ArgumentOutOfRangeException(nameof(fieldOfViewDegrees), "Некорректные параметры перспективной проекции.");
 
+            // Фокусное расстояние: f = 1 / tan(FOV · π / 360).
             double focalLength = 1.0 / Math.Tan(fieldOfViewDegrees * Math.PI / 360.0);
             var projection = new Matrix4x4();
+            // Перспективная проекция: P00 = f / a, P11 = f, P22 = F / (F - N), P23 = -NF / (F - N), P32 = 1.
             projection[0, 0] = focalLength / aspectRatio;
             projection[1, 1] = focalLength;
             projection[2, 2] = farPlane / (farPlane - nearPlane);
@@ -80,16 +84,18 @@ namespace CGLab6
             if (axis.Length() < 1e-12)
                 throw new ArgumentException("Ось вращения не может быть нулевой.", nameof(axis));
 
+            // Вращение вокруг прямой: P′ = M(A, B, φ) · P.
             var rotation = Transformations.RotationAroundLine(target, target.Add(axis), degrees);
             Position = rotation.Transform(Position);
 
             Vertex3D translation = rotation.Transform(new Vertex3D(0, 0, 0));
-            Direction = rotation.Transform(Direction).Subtract(translation).Normalized();
-            Up = rotation.Transform(Up).Subtract(translation).Normalized();
+            Vertex3D rotatedUp = rotation.Transform(Up).Subtract(translation).Normalized();
+            // Направление на цель: D = normalize(T - C).
             Direction = target.Subtract(Position).Normalized();
-            Up = Vertex3D.Cross(Vertex3D.Cross(Direction, Up).Normalized(), Direction).Normalized();
+            Up = Vertex3D.Cross(Vertex3D.Cross(Direction, rotatedUp).Normalized(), Direction).Normalized();
         }
 
+        // Правый вектор камеры: R = normalize(D × U).
         public Vertex3D GetRightDirection() => Vertex3D.Cross(Direction, Up).Normalized();
 
         public void SetPosition(Vertex3D position)
@@ -103,11 +109,14 @@ namespace CGLab6
         {
             if (direction.Length() < 1e-12)
                 throw new ArgumentException("Направление камеры не может быть нулевым.", nameof(direction));
+            // Нормализация направления: D = d / |d|.
             Direction = direction.Normalized();
 
+            // Выбор опорной оси: W = (0, 0, 1), если |(0, 1, 0) · D| > 0.999, иначе W = (0, 1, 0).
             var worldUp = Math.Abs(Vertex3D.Dot(new Vertex3D(0, 1, 0), Direction)) > 0.999
                 ? new Vertex3D(0, 0, 1)
                 : new Vertex3D(0, 1, 0);
+            // Базис камеры: R = normalize(D × W), U = normalize(R × D).
             Up = Vertex3D.Cross(Vertex3D.Cross(Direction, worldUp).Normalized(), Direction).Normalized();
         }
     }
