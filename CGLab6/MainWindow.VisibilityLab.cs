@@ -121,7 +121,7 @@ namespace CGLab6
             var bitmap = ZBufferRenderer.Render(model, view, _camera.ProjectionMatrix,
                 perspective, width, height, near, normals, facing,
                 CullBackFacesCheckBox?.IsChecked != false,
-                ShowEdgesCheckBox?.IsChecked == true, colors);
+                ShowEdgesCheckBox?.IsChecked == true, colors, _lightingSettings);
             canvas.Children.Add(new Image
             {
                 Source = bitmap,

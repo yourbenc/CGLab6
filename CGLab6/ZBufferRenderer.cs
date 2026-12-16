@@ -32,7 +32,7 @@ namespace CGLab6
             IReadOnlyList<bool> facing,
             bool cullBackFaces,
             bool drawEdges,
-            IReadOnlyList<int>? faceGroups = null)
+            IReadOnlyList<int>? faceGroups = null, LightingSettings? lighting = null)
         {
             if (width <= 0 || height <= 0)
                 throw new ArgumentOutOfRangeException(nameof(width));
@@ -46,6 +46,7 @@ namespace CGLab6
             for (int i = 0; i < cameraPoints.Length; i++)
                 cameraPoints[i] = view.Transform(model.Vertices[i]);
 
+            var vertexNormals = lighting != null ? LightingService.CalculateVertexNormals(model, normals) : null;
             var visibleOutlines = drawEdges ? new List<ScreenPoint[]>() : null;
             for (int faceIndex = 0; faceIndex < model.Faces.Count; faceIndex++)
             {
@@ -69,8 +70,9 @@ namespace CGLab6
                 for (int i = 0; i < vertices.Count; i++)
                     projected[i] = Project(vertices[i], projection, perspective, width, height);
 
-                byte[] color = FaceColor(faceIndex, normals[faceIndex],
-                    facing[faceIndex], faceGroups);
+                byte[] color = lighting != null && vertexNormals != null
+                    ? LightingService.PreviewFaceColor(model, face, vertexNormals, lighting)
+                    : FaceColor(faceIndex, normals[faceIndex], facing[faceIndex], faceGroups);
                 // Fan triangulation: корректна для выпуклых плоских граней
                 // (кубы, сферы из сетки, фигуры вращения, сетки функций).
                 for (int i = 1; i + 1 < projected.Length; i++)

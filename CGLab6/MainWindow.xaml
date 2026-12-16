@@ -305,6 +305,22 @@
                     </StackPanel>
                 </Expander>
 
+                <Expander Header="Лаб. 9: освещение" IsExpanded="True" Margin="0,10,0,0">
+                    <StackPanel Margin="0,6,0,0">
+                        <TextBlock Text="Положение точечного источника света (X, Y, Z)" TextWrapping="Wrap"/>
+                        <UniformGrid Columns="3" Margin="0,5,0,5">
+                            <StackPanel Margin="0,0,4,0"><TextBlock Text="X"/><TextBox x:Name="LightXTextBox" Text="200"/></StackPanel>
+                            <StackPanel Margin="0,0,4,0"><TextBlock Text="Y"/><TextBox x:Name="LightYTextBox" Text="200"/></StackPanel>
+                            <StackPanel><TextBlock Text="Z"/><TextBox x:Name="LightZTextBox" Text="200"/></StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="Цвет объекта (#RRGGBB)"/>
+                        <TextBox x:Name="LightColorTextBox" Text="#E6A050" Margin="0,4,0,5"/>
+                        <Button Content="Применить освещение" Click="ApplyLighting_Click" Padding="5"/>
+                        <Button Content="Выключить освещение" Click="DisableLighting_Click" Padding="5" Margin="0,5,0,0"/>
+                        <TextBlock Text="Нормали вершин пересчитываются после преобразований. Предварительное освещение без интерполяции." TextWrapping="Wrap" Foreground="Gray" FontSize="11" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Expander>
+
                 <Button Content="Сбросить фигуру" Margin="0,18,0,0" Padding="5" Click="ResetWithGenerated_Click"/>
                 <TextBlock Text="Информация" Margin="0,20,0,5" FontWeight="Bold"/>
                 <TextBlock x:Name="InfoText" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>

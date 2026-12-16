@@ -543,8 +543,8 @@ namespace CGLab6
         {
             if (!perspective)
             {
-                double orthoradius = _currentPolyhedron == null ? 100 : GetModelRadius(_currentPolyhedron, _cameraTarget);
-                double pixelsPerUnit = 0.39 * Math.Min(width, height) / orthoradius;
+                double orthoRadius = _currentPolyhedron == null ? 100 : GetModelRadius(_currentPolyhedron, _cameraTarget);
+                double pixelsPerUnit = 0.39 * Math.Min(width, height) / orthoRadius;
                 _camera.SetOrthographic(pixelsPerUnit);
                 return _camera.ProjectionMatrix * view;
             }
